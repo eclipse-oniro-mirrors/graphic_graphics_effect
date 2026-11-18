@@ -467,7 +467,8 @@ static constexpr char PHONG_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
     uniform vec2 borderHalf;
     uniform float cornerRadius;
     uniform float borderWidth;
-    uniform float feather;
+    uniform float featherInner;
+    uniform float featherOuter;
 
     float sdRoundedBox(vec2 p, vec2 b, float r)
     {
@@ -502,8 +503,8 @@ static constexpr char PHONG_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
         }
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
-        float bandWeight = smoothstep(-halfBorderWidth - feather, -halfBorderWidth, bandSd) *
-            (1.0 - smoothstep(halfBorderWidth, halfBorderWidth + feather, bandSd));
+        float bandWeight = smoothstep(-halfBorderWidth, -halfBorderWidth + featherInner, bandSd) *
+            (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
         fragColor *= bandWeight;
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
@@ -525,7 +526,8 @@ static constexpr char SINGLE_PHONG_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
     uniform vec2 borderHalf;
     uniform float cornerRadius;
     uniform float borderWidth;
-    uniform float feather;
+    uniform float featherInner;
+    uniform float featherOuter;
 
     float sdRoundedBox(vec2 p, vec2 b, float r)
     {
@@ -558,8 +560,8 @@ static constexpr char SINGLE_PHONG_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
         }
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
-        float bandWeight = smoothstep(-halfBorderWidth - feather, -halfBorderWidth, bandSd) *
-            (1.0 - smoothstep(halfBorderWidth, halfBorderWidth + feather, bandSd));
+        float bandWeight = smoothstep(-halfBorderWidth, -halfBorderWidth + featherInner, bandSd) *
+            (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
         fragColor *= bandWeight;
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
@@ -584,7 +586,8 @@ static constexpr char PHONG_CONTENT_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
     uniform vec2 contentHalf;
     uniform float contentRadius;
     uniform float borderWidth;
-    uniform float feather;
+    uniform float featherInner;
+    uniform float featherOuter;
 
     float sdRoundedBox(vec2 p, vec2 b, float r)
     {
@@ -619,10 +622,10 @@ static constexpr char PHONG_CONTENT_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
         }
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
-        float bandWeight = smoothstep(-halfBorderWidth - feather, -halfBorderWidth, bandSd) *
-            (1.0 - smoothstep(halfBorderWidth, halfBorderWidth + feather, bandSd));
+        float bandWeight = smoothstep(-halfBorderWidth, -halfBorderWidth + featherInner, bandSd) *
+            (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
         float contentSd = sdRoundedBox(drawing_coord - contentCenter, contentHalf, contentRadius);
-        float contentWeight = (1.0 - smoothstep(-feather, feather, contentSd)) * (1.0 - bandWeight);
+        float contentWeight = (1.0 - smoothstep(-featherInner, featherInner, contentSd)) * (1.0 - bandWeight);
         fragColor *= clamp(0.3 * contentWeight + bandWeight, 0.0, 1.0);
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
@@ -647,7 +650,8 @@ static constexpr char SINGLE_PHONG_CONTENT_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
     uniform vec2 contentHalf;
     uniform float contentRadius;
     uniform float borderWidth;
-    uniform float feather;
+    uniform float featherInner;
+    uniform float featherOuter;
 
     float sdRoundedBox(vec2 p, vec2 b, float r)
     {
@@ -680,10 +684,10 @@ static constexpr char SINGLE_PHONG_CONTENT_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
         }
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
-        float bandWeight = smoothstep(-halfBorderWidth - feather, -halfBorderWidth, bandSd) *
-            (1.0 - smoothstep(halfBorderWidth, halfBorderWidth + feather, bandSd));
+        float bandWeight = smoothstep(-halfBorderWidth, -halfBorderWidth + featherInner, bandSd) *
+            (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
         float contentSd = sdRoundedBox(drawing_coord - contentCenter, contentHalf, contentRadius);
-        float contentWeight = (1.0 - smoothstep(-feather, feather, contentSd)) * (1.0 - bandWeight);
+        float contentWeight = (1.0 - smoothstep(-featherInner, featherInner, contentSd)) * (1.0 - bandWeight);
         fragColor *= clamp(0.3 * contentWeight + bandWeight, 0.0, 1.0);
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
@@ -814,10 +818,16 @@ const char* GetCombinerShaderName(IlluminatedType type, IlluminatedGroup group, 
     }
 }
 
-float GetBorderFeather(float borderWidth)
+float GetBorderInnerFeather(float borderWidth)
 {
-    constexpr float MIN_FEATHER = 1.0f;
-    return std::max(MIN_FEATHER, borderWidth * 0.5f);
+    constexpr float MIN_INNER_FEATHER = 1.0f;
+    return std::min(borderWidth * 0.5f, std::max(MIN_INNER_FEATHER, borderWidth * 0.25f));
+}
+
+float GetBorderOuterFeather(float borderWidth)
+{
+    constexpr float MIN_OUTER_FEATHER = 1.0f;
+    return std::min(borderWidth * 0.5f, std::max(MIN_OUTER_FEATHER, borderWidth * 0.25f));
 }
 
 Drawing::Rect OutsetRect(const Drawing::Rect& rect, float margin)
@@ -827,7 +837,7 @@ Drawing::Rect OutsetRect(const Drawing::Rect& rect, float margin)
 }
 
 void SetBorderBandUniforms(const std::shared_ptr<Drawing::RuntimeShaderBuilder>& builder,
-    const Drawing::RoundRect& bandRRect, float borderWidth, float feather)
+    const Drawing::RoundRect& bandRRect, float borderWidth, float featherInner, float featherOuter)
 {
     const auto& rect = bandRRect.GetRect();
     builder->SetUniform("borderCenter", rect.GetLeft() + rect.GetWidth() * 0.5f,
@@ -836,7 +846,8 @@ void SetBorderBandUniforms(const std::shared_ptr<Drawing::RuntimeShaderBuilder>&
     builder->SetUniform("cornerRadius",
         bandRRect.GetCornerRadius(Drawing::RoundRect::CornerPos::TOP_LEFT_POS).GetX());
     builder->SetUniform("borderWidth", borderWidth);
-    builder->SetUniform("feather", feather);
+    builder->SetUniform("featherInner", featherInner);
+    builder->SetUniform("featherOuter", featherOuter);
 }
 } // namespace
 
@@ -1226,8 +1237,9 @@ std::shared_ptr<Drawing::RuntimeShaderBuilder> GEPointLightShader::MakePhongBord
         GE_LOGE("GEPointLightShader::MakePhongBorderBandShaderBuilder effect is null");
         return nullptr;
     }
-    float feather = GetBorderFeather(params_.borderWidth);
-    SetBorderBandUniforms(builder, params_.borderRRect, params_.borderWidth, feather);
+    float featherInner = GetBorderInnerFeather(params_.borderWidth);
+    float featherOuter = GetBorderOuterFeather(params_.borderWidth);
+    SetBorderBandUniforms(builder, params_.borderRRect, params_.borderWidth, featherInner, featherOuter);
     return builder;
 }
 
@@ -1238,8 +1250,9 @@ std::shared_ptr<Drawing::RuntimeShaderBuilder> GEPointLightShader::MakePhongCont
         GE_LOGE("GEPointLightShader::MakePhongContentBorderBandShaderBuilder effect is null");
         return nullptr;
     }
-    float feather = GetBorderFeather(params_.borderWidth);
-    SetBorderBandUniforms(builder, params_.borderRRect, params_.borderWidth, feather);
+    float featherInner = GetBorderInnerFeather(params_.borderWidth);
+    float featherOuter = GetBorderOuterFeather(params_.borderWidth);
+    SetBorderBandUniforms(builder, params_.borderRRect, params_.borderWidth, featherInner, featherOuter);
     const auto& contentRect = params_.contentRRect.GetRect();
     builder->SetUniform("contentCenter", contentRect.GetLeft() + contentRect.GetWidth() * 0.5f,
         contentRect.GetTop() + contentRect.GetHeight() * 0.5f);
@@ -1580,8 +1593,7 @@ void GEPointLightShader::DrawFeatheredBorderBandLight(Drawing::Canvas& canvas,
     Drawing::Brush brush;
     brush.SetAntiAlias(true);
     brush.SetShaderEffect(lightShaderEffect);
-    float feather = GetBorderFeather(params_.borderWidth);
-    float margin = params_.borderWidth * 0.5f + feather + 1.0f;
+    float margin = params_.borderWidth * 0.5f + 1.0f;
     Drawing::Rect drawRect = OutsetRect(params_.borderRRect.GetRect(), margin);
     if ((params_.illuminatedType == IlluminatedType::BLEND_BORDER) ||
         (params_.illuminatedType == IlluminatedType::BLEND_BORDER_CONTENT)) {
@@ -1610,8 +1622,7 @@ void GEPointLightShader::DrawCombinedContentBorderLight(Drawing::Canvas& canvas,
     }
     brush.SetAntiAlias(true);
     brush.SetShaderEffect(lightShaderEffect);
-    float feather = GetBorderFeather(params_.borderWidth);
-    float margin = params_.borderWidth * 0.5f + feather + 1.0f;
+    float margin = params_.borderWidth * 0.5f + 1.0f;
     Drawing::Rect drawRect = OutsetRect(params_.borderRRect.GetRect(), margin);
     if (params_.illuminatedType == IlluminatedType::BLEND_BORDER_CONTENT) {
         brush.SetBlendMode(Drawing::BlendMode::OVERLAY);
