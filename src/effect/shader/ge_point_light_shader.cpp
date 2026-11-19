@@ -504,7 +504,7 @@ static constexpr char PHONG_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
         float bandWeight = smoothstep(-halfBorderWidth - featherInner, -halfBorderWidth, bandSd) *
-            (1.0 - smoothstep(halfBorderWidth, halfBorderWidth + featherOuter, bandSd));
+            (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
         fragColor *= bandWeight;
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
@@ -561,7 +561,7 @@ static constexpr char SINGLE_PHONG_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
         float bandWeight = smoothstep(-halfBorderWidth - featherInner, -halfBorderWidth, bandSd) *
-            (1.0 - smoothstep(halfBorderWidth, halfBorderWidth + featherOuter, bandSd));
+            (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
         fragColor *= bandWeight;
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
@@ -623,7 +623,7 @@ static constexpr char PHONG_CONTENT_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
         float bandWeight = smoothstep(-halfBorderWidth - featherInner, -halfBorderWidth, bandSd) *
-            (1.0 - smoothstep(halfBorderWidth, halfBorderWidth + featherOuter, bandSd));
+            (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
         float contentSd = sdRoundedBox(drawing_coord - contentCenter, contentHalf, contentRadius);
         float contentWeight = (1.0 - smoothstep(-featherInner, featherInner, contentSd)) * (1.0 - bandWeight);
         fragColor *= clamp(0.3 * contentWeight + bandWeight, 0.0, 1.0);
@@ -685,7 +685,7 @@ static constexpr char SINGLE_PHONG_CONTENT_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
         float bandWeight = smoothstep(-halfBorderWidth - featherInner, -halfBorderWidth, bandSd) *
-            (1.0 - smoothstep(halfBorderWidth, halfBorderWidth + featherOuter, bandSd));
+            (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
         float contentSd = sdRoundedBox(drawing_coord - contentCenter, contentHalf, contentRadius);
         float contentWeight = (1.0 - smoothstep(-featherInner, featherInner, contentSd)) * (1.0 - bandWeight);
         fragColor *= clamp(0.3 * contentWeight + bandWeight, 0.0, 1.0);
@@ -1593,7 +1593,7 @@ void GEPointLightShader::DrawFeatheredBorderBandLight(Drawing::Canvas& canvas,
     Drawing::Brush brush;
     brush.SetAntiAlias(true);
     brush.SetShaderEffect(lightShaderEffect);
-    float margin = params_.borderWidth * 0.5f + GetBorderOuterFeather(params_.borderWidth) + 1.0f;
+    float margin = params_.borderWidth * 0.5f + GetBorderInnerFeather(params_.borderWidth);
     Drawing::Rect drawRect = OutsetRect(params_.borderRRect.GetRect(), margin);
     if ((params_.illuminatedType == IlluminatedType::BLEND_BORDER) ||
         (params_.illuminatedType == IlluminatedType::BLEND_BORDER_CONTENT)) {
@@ -1622,7 +1622,7 @@ void GEPointLightShader::DrawCombinedContentBorderLight(Drawing::Canvas& canvas,
     }
     brush.SetAntiAlias(true);
     brush.SetShaderEffect(lightShaderEffect);
-    float margin = params_.borderWidth * 0.5f + GetBorderOuterFeather(params_.borderWidth) + 1.0f;
+    float margin = params_.borderWidth * 0.5f + GetBorderInnerFeather(params_.borderWidth);
     Drawing::Rect drawRect = OutsetRect(params_.borderRRect.GetRect(), margin);
     if (params_.illuminatedType == IlluminatedType::BLEND_BORDER_CONTENT) {
         brush.SetBlendMode(Drawing::BlendMode::OVERLAY);
