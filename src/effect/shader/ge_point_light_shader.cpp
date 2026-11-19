@@ -477,34 +477,27 @@ static constexpr char PHONG_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
     }
 
     mediump vec4 main(vec2 drawing_coord) {
-        vec4 lightColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float ambientStrength = 0.0;
-        vec4 diffuseColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float diffuseStrength = 0.0;
-        float shininess = 8.0;
-        mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
-        vec4 NormalMap = vec4(0.0, 0.0, 1.0, 0.0);
-        vec4 ambient = lightColor * ambientStrength;
-        vec3 norm = normalize(NormalMap.rgb);
-
-        for (int i = 0; i < 12; i++) {
-            if (abs(specularStrength[i]) > 0.01) {
-                vec3 lightDir = normalize(vec3(lightPos[i].xy - drawing_coord, lightPos[i].z));
-                float diff = max(dot(norm, lightDir), 0.0);
-                vec4 diffuse = diff * lightColor;
-                vec3 viewDir = normalize(vec3(viewPos[i].xy - drawing_coord, viewPos[i].z));
-                vec3 halfwayDir = normalize(lightDir + viewDir);
-                float spec = pow(max(dot(norm, halfwayDir), 0.0), shininess);
-                vec4 specular = lightColor * spec;
-                vec4 o = ambient + diffuse * diffuseStrength * diffuseColor;
-                vec4 specularColor = specularLightColor[i];
-                fragColor = fragColor + o + specular * specularStrength[i] * specularColor;
-            }
-        }
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
         float bandWeight = smoothstep(-halfBorderWidth - featherInner, -halfBorderWidth, bandSd) *
             (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
+        if (bandWeight <= 0.0) {
+            return vec4(0.0);
+        }
+
+        float shininess = 8.0;
+        mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
+        vec3 norm = vec3(0.0, 0.0, 1.0);
+
+        for (int i = 0; i < 12; i++) {
+            if (abs(specularStrength[i]) > 0.01) {
+                vec3 lightDir = normalize(vec3(lightPos[i].xy - drawing_coord, lightPos[i].z));
+                vec3 viewDir = normalize(vec3(viewPos[i].xy - drawing_coord, viewPos[i].z));
+                vec3 halfwayDir = normalize(lightDir + viewDir);
+                float spec = pow(max(dot(norm, halfwayDir), 0.0), shininess);
+                fragColor += spec * specularStrength[i] * specularLightColor[i];
+            }
+        }
         fragColor *= bandWeight;
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
@@ -536,32 +529,25 @@ static constexpr char SINGLE_PHONG_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
     }
 
     mediump vec4 main(vec2 drawing_coord) {
-        vec4 lightColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float ambientStrength = 0.0;
-        vec4 diffuseColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float diffuseStrength = 0.0;
-        float shininess = 8.0;
-        mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
-        vec4 NormalMap = vec4(0.0, 0.0, 1.0, 0.0);
-        vec4 ambient = lightColor * ambientStrength;
-        vec3 norm = normalize(NormalMap.rgb);
-
-        if (abs(specularStrength[0]) > 0.01) {
-            vec3 lightDir = normalize(vec3(lightPos[0].xy - drawing_coord, lightPos[0].z));
-            float diff = max(dot(norm, lightDir), 0.0);
-            vec4 diffuse = diff * lightColor;
-            vec3 viewDir = normalize(vec3(viewPos[0].xy - drawing_coord, viewPos[0].z));
-            vec3 halfwayDir = normalize(lightDir + viewDir);
-            float spec = pow(max(dot(norm, halfwayDir), 0.0), shininess);
-            vec4 specular = lightColor * spec;
-            vec4 o = ambient + diffuse * diffuseStrength * diffuseColor;
-            vec4 specularColor = specularLightColor[0];
-            fragColor = fragColor + o + specular * specularStrength[0] * specularColor;
-        }
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
         float bandWeight = smoothstep(-halfBorderWidth - featherInner, -halfBorderWidth, bandSd) *
             (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
+        if (bandWeight <= 0.0) {
+            return vec4(0.0);
+        }
+
+        float shininess = 8.0;
+        mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
+        vec3 norm = vec3(0.0, 0.0, 1.0);
+
+        if (abs(specularStrength[0]) > 0.01) {
+            vec3 lightDir = normalize(vec3(lightPos[0].xy - drawing_coord, lightPos[0].z));
+            vec3 viewDir = normalize(vec3(viewPos[0].xy - drawing_coord, viewPos[0].z));
+            vec3 halfwayDir = normalize(lightDir + viewDir);
+            float spec = pow(max(dot(norm, halfwayDir), 0.0), shininess);
+            fragColor += spec * specularStrength[0] * specularLightColor[0];
+        }
         fragColor *= bandWeight;
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
@@ -596,37 +582,32 @@ static constexpr char PHONG_CONTENT_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
     }
 
     mediump vec4 main(vec2 drawing_coord) {
-        vec4 lightColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float ambientStrength = 0.0;
-        vec4 diffuseColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float diffuseStrength = 0.0;
-        float shininess = 8.0;
-        mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
-        vec4 NormalMap = vec4(0.0, 0.0, 1.0, 0.0);
-        vec4 ambient = lightColor * ambientStrength;
-        vec3 norm = normalize(NormalMap.rgb);
-
-        for (int i = 0; i < 12; i++) {
-            if (abs(specularStrength[i]) > 0.01) {
-                vec3 lightDir = normalize(vec3(lightPos[i].xy - drawing_coord, lightPos[i].z));
-                float diff = max(dot(norm, lightDir), 0.0);
-                vec4 diffuse = diff * lightColor;
-                vec3 viewDir = normalize(vec3(viewPos[i].xy - drawing_coord, viewPos[i].z));
-                vec3 halfwayDir = normalize(lightDir + viewDir);
-                float spec = pow(max(dot(norm, halfwayDir), 0.0), shininess);
-                vec4 specular = lightColor * spec;
-                vec4 o = ambient + diffuse * diffuseStrength * diffuseColor;
-                vec4 specularColor = specularLightColor[i];
-                fragColor = fragColor + o + specular * specularStrength[i] * specularColor;
-            }
-        }
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
         float bandWeight = smoothstep(-halfBorderWidth - featherInner, -halfBorderWidth, bandSd) *
             (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
         float contentSd = sdRoundedBox(drawing_coord - contentCenter, contentHalf, contentRadius);
         float contentWeight = (1.0 - smoothstep(-featherInner, featherInner, contentSd)) * (1.0 - bandWeight);
-        fragColor *= clamp(0.3 * contentWeight + bandWeight, 0.0, 1.0);
+        float mask = clamp(0.3 * contentWeight + bandWeight, 0.0, 1.0);
+        if (mask <= 0.0) {
+            return vec4(0.0);
+        }
+
+        vec4 lightColor = vec4(1.0, 1.0, 1.0, 1.0);
+        float shininess = 8.0;
+        mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
+        vec3 norm = vec3(0.0, 0.0, 1.0);
+
+        for (int i = 0; i < 12; i++) {
+            if (abs(specularStrength[i]) > 0.01) {
+                vec3 lightDir = normalize(vec3(lightPos[i].xy - drawing_coord, lightPos[i].z));
+                vec3 viewDir = normalize(vec3(viewPos[i].xy - drawing_coord, viewPos[i].z));
+                vec3 halfwayDir = normalize(lightDir + viewDir);
+                float spec = pow(max(dot(norm, halfwayDir), 0.0), shininess);
+                fragColor += spec * specularStrength[i] * specularLightColor[i];
+            }
+        }
+        fragColor *= mask;
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
             fragColor += (ditherVal - 0.5) / 255.0;
@@ -660,35 +641,29 @@ static constexpr char SINGLE_PHONG_CONTENT_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
     }
 
     mediump vec4 main(vec2 drawing_coord) {
-        vec4 lightColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float ambientStrength = 0.0;
-        vec4 diffuseColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float diffuseStrength = 0.0;
-        float shininess = 8.0;
-        mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
-        vec4 NormalMap = vec4(0.0, 0.0, 1.0, 0.0);
-        vec4 ambient = lightColor * ambientStrength;
-        vec3 norm = normalize(NormalMap.rgb);
-
-        if (abs(specularStrength[0]) > 0.01) {
-            vec3 lightDir = normalize(vec3(lightPos[0].xy - drawing_coord, lightPos[0].z));
-            float diff = max(dot(norm, lightDir), 0.0);
-            vec4 diffuse = diff * lightColor;
-            vec3 viewDir = normalize(vec3(viewPos[0].xy - drawing_coord, viewPos[0].z));
-            vec3 halfwayDir = normalize(lightDir + viewDir);
-            float spec = pow(max(dot(norm, halfwayDir), 0.0), shininess);
-            vec4 specular = lightColor * spec;
-            vec4 o = ambient + diffuse * diffuseStrength * diffuseColor;
-            vec4 specularColor = specularLightColor[0];
-            fragColor = fragColor + o + specular * specularStrength[0] * specularColor;
-        }
         float halfBorderWidth = borderWidth * 0.5;
         float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
         float bandWeight = smoothstep(-halfBorderWidth - featherInner, -halfBorderWidth, bandSd) *
             (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
         float contentSd = sdRoundedBox(drawing_coord - contentCenter, contentHalf, contentRadius);
         float contentWeight = (1.0 - smoothstep(-featherInner, featherInner, contentSd)) * (1.0 - bandWeight);
-        fragColor *= clamp(0.3 * contentWeight + bandWeight, 0.0, 1.0);
+        float mask = clamp(0.3 * contentWeight + bandWeight, 0.0, 1.0);
+        if (mask <= 0.0) {
+            return vec4(0.0);
+        }
+
+        float shininess = 8.0;
+        mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
+        vec3 norm = vec3(0.0, 0.0, 1.0);
+
+        if (abs(specularStrength[0]) > 0.01) {
+            vec3 lightDir = normalize(vec3(lightPos[0].xy - drawing_coord, lightPos[0].z));
+            vec3 viewDir = normalize(vec3(viewPos[0].xy - drawing_coord, viewPos[0].z));
+            vec3 halfwayDir = normalize(lightDir + viewDir);
+            float spec = pow(max(dot(norm, halfwayDir), 0.0), shininess);
+            fragColor += spec * specularStrength[0] * specularLightColor[0];
+        }
+        fragColor *= mask;
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
             fragColor += (ditherVal - 0.5) / 255.0;
@@ -742,82 +717,6 @@ GEPointLightShaderParamsUser Convert(const Drawing::GEPointLightShaderParams& in
     return out;
 }
 
-enum class IlluminatedGroup { NONE, BORDER, CONTENT, BORDER_CONTENT };
-
-IlluminatedGroup GetIlluminatedGroup(IlluminatedType type)
-{
-    switch (type) {
-        case IlluminatedType::BORDER_CONTENT:
-        case IlluminatedType::BLEND_BORDER_CONTENT:
-        case IlluminatedType::NORMAL_BORDER_CONTENT:
-            return IlluminatedGroup::BORDER_CONTENT;
-        case IlluminatedType::CONTENT:
-        case IlluminatedType::BLEND_CONTENT:
-            return IlluminatedGroup::CONTENT;
-        case IlluminatedType::BORDER:
-        case IlluminatedType::BLEND_BORDER:
-        case IlluminatedType::FEATHERING_BORDER:
-            return IlluminatedGroup::BORDER;
-        default:
-            return IlluminatedGroup::NONE;
-    }
-}
-
-const char* GetGroupName(IlluminatedGroup group)
-{
-    switch (group) {
-        case IlluminatedGroup::BORDER:
-            return "BORDER";
-        case IlluminatedGroup::CONTENT:
-            return "CONTENT";
-        case IlluminatedGroup::BORDER_CONTENT:
-            return "BORDER_CONTENT";
-        default:
-            return "NONE";
-    }
-}
-
-const char* GetBaseShaderName(IlluminatedType type, bool singleLight, bool hasSdf)
-{
-    if (type == IlluminatedType::FEATHERING_BORDER && hasSdf) {
-        return "NONE_FEATHERING_WITH_SDF";
-    }
-    if (type == IlluminatedType::NORMAL_BORDER_CONTENT) {
-        return singleLight ? "NORMAL_SINGLE_LIGHT_SHADER_STRING" : "NORMAL_LIGHT_SHADER_STRING";
-    }
-    if (type == IlluminatedType::FEATHERING_BORDER) {
-        return singleLight ? "SINGLE_FEATHERING_BORDER_LIGHT_SHADER_STRING"
-                           : "FEATHERING_BORDER_LIGHT_SHADER_STRING";
-    }
-    if (!hasSdf && (type == IlluminatedType::BORDER || type == IlluminatedType::BLEND_BORDER)) {
-        return singleLight ? "SINGLE_PHONG_BORDER_BAND_LIGHT_SHADER_STRING"
-                           : "PHONG_BORDER_BAND_LIGHT_SHADER_STRING";
-    }
-    if (!hasSdf && (type == IlluminatedType::BORDER_CONTENT ||
-        type == IlluminatedType::BLEND_BORDER_CONTENT)) {
-        return singleLight ? "SINGLE_PHONG_CONTENT_BORDER_BAND_LIGHT_SHADER_STRING"
-                           : "PHONG_CONTENT_BORDER_BAND_LIGHT_SHADER_STRING";
-    }
-    return singleLight ? "SINGLE_PHONG_SHADER_STRING" : "PHONG_SHADER_STRING";
-}
-
-const char* GetCombinerShaderName(IlluminatedType type, IlluminatedGroup group, bool hasSdf)
-{
-    if (!hasSdf) {
-        return "NONE";
-    }
-    switch (group) {
-        case IlluminatedGroup::BORDER_CONTENT:
-            return "SDF_CONTENT_AND_BORDER_LIGHT_SHADER_STRING";
-        case IlluminatedGroup::BORDER:
-            return "SDF_BORDER_LIGHT_SHADER_STRING";
-        case IlluminatedGroup::CONTENT:
-            return "SDF_CONTENT_LIGHT_SHADER_STRING";
-        default:
-            return "NONE";
-    }
-}
-
 float GetBorderInnerFeather(float borderWidth)
 {
     constexpr float MIN_INNER_FEATHER = 1.0f;
@@ -862,20 +761,12 @@ void GEPointLightShader::OnDrawShader(Drawing::Canvas& canvas, const Drawing::Re
 
 void GEPointLightShader::DrawLight(Drawing::Canvas& canvas) const
 {
-    size_t lightLength = params_.lightSources.size();
-    bool singleLight = lightLength == 1;
-    bool hasSdf = params_.sdfShaderEffect != nullptr;
-    IlluminatedGroup group = GetIlluminatedGroup(params_.illuminatedType);
-    GE_LOGE("GEPointLightShader mode:%{public}s lights:%{public}zu type:%{public}u group:%{public}s"
-        " baseShader:%{public}s combiner:%{public}s",
-        singleLight ? "SINGLE" : "NOT_SINGLE", lightLength, static_cast<uint32_t>(params_.illuminatedType),
-        GetGroupName(group), GetBaseShaderName(params_.illuminatedType, singleLight, hasSdf),
-        GetCombinerShaderName(params_.illuminatedType, group, hasSdf));
     GE_LOGD("DrawLight type:%{public}u lightSize:%{public}zu enableEDR:%{public}d",
         static_cast<uint32_t>(params_.illuminatedType), params_.lightSources.size(), params_.enableEDREffect);
     if (params_.lightSources.empty()) {
         return;
     }
+    size_t lightLength = params_.lightSources.size();
     auto builder = CreateShaderBuilder(lightLength);
     if (!builder) {
         return;
