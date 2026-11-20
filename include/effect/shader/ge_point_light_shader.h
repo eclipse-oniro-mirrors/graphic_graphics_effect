@@ -110,12 +110,10 @@ private:
     static std::shared_ptr<Drawing::RuntimeShaderBuilder> GetSDFBorderLightShaderBuilder();
     static std::shared_ptr<Drawing::RuntimeShaderBuilder> GetSDFContentAndBorderLightShaderBuilder();
     static std::shared_ptr<Drawing::RuntimeShaderBuilder> GetPhongBorderBandShaderBuilder(size_t lightLength);
-    static std::shared_ptr<Drawing::RuntimeShaderBuilder> GetPhongContentBorderBandShaderBuilder(size_t lightLength);
 
     std::shared_ptr<Drawing::RuntimeShaderBuilder> MakeFeatheringBoardLightShaderBuilder(size_t lightLength) const;
     std::shared_ptr<Drawing::RuntimeShaderBuilder> MakeNormalLightShaderBuilder(size_t lightLength) const;
     std::shared_ptr<Drawing::RuntimeShaderBuilder> MakePhongBorderBandShaderBuilder(size_t lightLength) const;
-    std::shared_ptr<Drawing::RuntimeShaderBuilder> MakePhongContentBorderBandShaderBuilder(size_t lightLength) const;
 
     void DrawContentLight(Drawing::Canvas& canvas, std::shared_ptr<Drawing::RuntimeShaderBuilder>& lightBuilder,
         Drawing::Brush& brush, const std::array<float, MAX_LIGHT_SOURCES>& lightIntensityArray) const;
@@ -138,10 +136,6 @@ private:
     void DrawSDFContentAndBorderLight(Drawing::Canvas& canvas,
         std::shared_ptr<Drawing::ShaderEffect>& lightShaderEffectContent,
         std::shared_ptr<Drawing::ShaderEffect>& lightShaderEffect, Drawing::Brush& brush) const;
-    void DrawFeatheredBorderBandLight(Drawing::Canvas& canvas,
-        const std::shared_ptr<Drawing::ShaderEffect>& lightShaderEffect) const;
-    void DrawCombinedContentBorderLight(Drawing::Canvas& canvas,
-        const std::shared_ptr<Drawing::ShaderEffect>& lightShaderEffect, Drawing::Brush& brush) const;
 
     GEPointLightShaderParamsUser params_;
 };
