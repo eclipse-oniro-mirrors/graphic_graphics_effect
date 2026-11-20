@@ -564,6 +564,77 @@ GEPointLightShaderParamsUser Convert(const Drawing::GEPointLightShaderParams& in
     return out;
 }
 
+enum class IlluminatedGroup { NONE, BORDER, CONTENT, BORDER_CONTENT };
+
+IlluminatedGroup GetIlluminatedGroup(IlluminatedType type)
+{
+    switch (type) {
+        case IlluminatedType::BORDER_CONTENT:
+        case IlluminatedType::BLEND_BORDER_CONTENT:
+        case IlluminatedType::NORMAL_BORDER_CONTENT:
+            return IlluminatedGroup::BORDER_CONTENT;
+        case IlluminatedType::CONTENT:
+        case IlluminatedType::BLEND_CONTENT:
+            return IlluminatedGroup::CONTENT;
+        case IlluminatedType::BORDER:
+        case IlluminatedType::BLEND_BORDER:
+        case IlluminatedType::FEATHERING_BORDER:
+            return IlluminatedGroup::BORDER;
+        default:
+            return IlluminatedGroup::NONE;
+    }
+}
+
+const char* GetGroupName(IlluminatedGroup group)
+{
+    switch (group) {
+        case IlluminatedGroup::BORDER:
+            return "BORDER";
+        case IlluminatedGroup::CONTENT:
+            return "CONTENT";
+        case IlluminatedGroup::BORDER_CONTENT:
+            return "BORDER_CONTENT";
+        default:
+            return "NONE";
+    }
+}
+
+const char* GetBaseShaderName(IlluminatedType type, bool singleLight, bool hasSdf)
+{
+    if (type == IlluminatedType::FEATHERING_BORDER && hasSdf) {
+        return "NONE_FEATHERING_WITH_SDF";
+    }
+    if (type == IlluminatedType::NORMAL_BORDER_CONTENT) {
+        return singleLight ? "NORMAL_SINGLE_LIGHT_SHADER_STRING" : "NORMAL_LIGHT_SHADER_STRING";
+    }
+    if (type == IlluminatedType::FEATHERING_BORDER) {
+        return singleLight ? "SINGLE_FEATHERING_BORDER_LIGHT_SHADER_STRING"
+                           : "FEATHERING_BORDER_LIGHT_SHADER_STRING";
+    }
+    if (!hasSdf && (type == IlluminatedType::BORDER || type == IlluminatedType::BLEND_BORDER)) {
+        return singleLight ? "SINGLE_PHONG_BORDER_BAND_LIGHT_SHADER_STRING"
+                           : "PHONG_BORDER_BAND_LIGHT_SHADER_STRING";
+    }
+    return singleLight ? "SINGLE_PHONG_SHADER_STRING" : "PHONG_SHADER_STRING";
+}
+
+const char* GetCombinerShaderName(IlluminatedGroup group, bool hasSdf)
+{
+    if (!hasSdf) {
+        return "NONE";
+    }
+    switch (group) {
+        case IlluminatedGroup::BORDER_CONTENT:
+            return "SDF_CONTENT_AND_BORDER_LIGHT_SHADER_STRING";
+        case IlluminatedGroup::BORDER:
+            return "SDF_BORDER_LIGHT_SHADER_STRING";
+        case IlluminatedGroup::CONTENT:
+            return "SDF_CONTENT_LIGHT_SHADER_STRING";
+        default:
+            return "NONE";
+    }
+}
+
 float GetBorderInnerFeather(float borderWidth)
 {
     constexpr float MIN_INNER_FEATHER = 1.0f;
@@ -602,12 +673,20 @@ void GEPointLightShader::OnDrawShader(Drawing::Canvas& canvas, const Drawing::Re
 
 void GEPointLightShader::DrawLight(Drawing::Canvas& canvas) const
 {
+    size_t lightLength = params_.lightSources.size();
+    bool singleLight = lightLength == 1;
+    bool hasSdf = params_.sdfShaderEffect != nullptr;
+    IlluminatedGroup group = GetIlluminatedGroup(params_.illuminatedType);
+    GE_LOGE("GEPointLightShader mode:%{public}s lights:%{public}zu type:%{public}u group:%{public}s"
+        " baseShader:%{public}s combiner:%{public}s",
+        singleLight ? "SINGLE" : "NOT_SINGLE", lightLength, static_cast<uint32_t>(params_.illuminatedType),
+        GetGroupName(group), GetBaseShaderName(params_.illuminatedType, singleLight, hasSdf),
+        GetCombinerShaderName(group, hasSdf));
     GE_LOGD("DrawLight type:%{public}u lightSize:%{public}zu enableEDR:%{public}d",
         static_cast<uint32_t>(params_.illuminatedType), params_.lightSources.size(), params_.enableEDREffect);
     if (params_.lightSources.empty()) {
         return;
     }
-    size_t lightLength = params_.lightSources.size();
     auto builder = CreateShaderBuilder(lightLength);
     if (!builder) {
         return;
