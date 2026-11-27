@@ -29,6 +29,11 @@ struct [[ge::params(type=FROSTED_GLASS, name="FrostedGlass")]] GEFrostedGlassSha
                cast_from="std::pair<float,float>",
                custom="PairToVector2fTransformer")]]
     Vector2f weightsEdl = Vector2f(1.0f, 1.0f); // (envLight, sd)
+    [[ge::prop(min={0.0f, 0.0f},
+               max={10.0f, 1.0f},
+               cast_from="std::pair<float,float>",
+               custom="PairToVector2fTransformer")]]
+    Vector2f weightPow = Vector2f(2.0f, 0.2f);
     [[ge::prop(name="FrostedGlass_Shape", cast_from="std::shared_ptr<GEShaderShape>")]]
     std::shared_ptr<GESDFShaderShape> sdfShape;
     [[ge::prop("FrostedGlass_WaveMask")]]
