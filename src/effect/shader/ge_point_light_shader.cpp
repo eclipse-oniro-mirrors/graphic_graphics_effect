@@ -933,7 +933,8 @@ std::shared_ptr<Drawing::RuntimeShaderBuilder> GEPointLightShader::MakeNormalLig
     return builder;
 }
 
-std::shared_ptr<Drawing::RuntimeShaderBuilder> GEPointLightShader::MakePhongBorderBandShaderBuilder(size_t lightLength) const
+std::shared_ptr<Drawing::RuntimeShaderBuilder> GEPointLightShader::MakePhongBorderBandShaderBuilder
+    (size_t lightLength) const
 {
     auto builder = GetPhongBorderBandShaderBuilder(lightLength);
     if (!builder) {
