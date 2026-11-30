@@ -566,14 +566,14 @@ GEPointLightShaderParamsUser Convert(const Drawing::GEPointLightShaderParams& in
 
 float GetBorderInnerFeather(float borderWidth)
 {
-    constexpr float MIN_INNER_FEATHER = 1.0f;
-    return std::min(borderWidth * 0.5f, std::max(MIN_INNER_FEATHER, borderWidth * 0.25f));
+    constexpr float minInnerFeather = 1.0f;
+    return std::min(borderWidth * 0.5f, std::max(minInnerFeather, borderWidth * 0.25f));
 }
 
 float GetBorderOuterFeather(float borderWidth)
 {
-    constexpr float MIN_OUTER_FEATHER = 1.0f;
-    return std::min(borderWidth * 0.5f, std::max(MIN_OUTER_FEATHER, borderWidth * 0.25f));
+    constexpr float minOuterFeather = 1.0f;
+    return std::min(borderWidth * 0.5f, std::max(minOuterFeather, borderWidth * 0.25f));
 }
 
 void SetBorderBandUniforms(const std::shared_ptr<Drawing::RuntimeShaderBuilder>& builder,
