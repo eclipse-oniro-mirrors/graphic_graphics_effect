@@ -17,7 +17,7 @@
 #include <memory>
 
 #include "core/ge_effect_factory.h"
-#include "ge_binarization_shader_filter.h"
+#include "ge_blur_shader_filter.h"
 #include "ge_direct_draw_on_canvas_pass.h"
 #include "ge_filter_composer.h"
 #include "ge_filter_params.h"
@@ -168,12 +168,12 @@ HWTEST_F(GEParticleAggregationShaderFilterTest, SetParamsMemberByTag_ProgressCla
  */
 HWTEST_F(GEParticleAggregationShaderFilterTest, SetParamsMemberByTag_TypeMismatch_001, TestSize.Level1)
 {
-    auto boxed = GEFilterParams::Box(std::make_shared<GEBinarizationShaderFilterParams>());
+    auto boxed = GEFilterParams::Box(std::make_shared<GEBlurShaderFilterParams>());
     ASSERT_NE(boxed, nullptr);
     // should not crash and should not change anything (returns early on type mismatch)
     GEParamsMemberHelper::SetParamsMemberByTag(*boxed, GEParamsMemberTag::PARTICLE_AGGREGATION_PROGRESS, 0.5f);
     GEParamsMemberHelper::SetParamsMemberByTag(*boxed, GEParamsMemberTag::PARTICLE_AGGREGATION_MODE, 1);
-    EXPECT_EQ(boxed->GetType(), GEFilterType::BINARIZATION);
+    EXPECT_EQ(boxed->GetType(), GEFilterType::BLUR);
 }
 
 /**
