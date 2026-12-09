@@ -66,7 +66,6 @@ ohos_source_set("graphics_effect_test_src") {
     "${graphics_effect_root}/src/core/ge_visual_effect_impl.cpp",
     "${graphics_effect_root}/src/effect/ge_params_reflection.cpp",
     "${graphics_effect_root}/src/util/ge_param_hash_helper.cpp",
-    "${graphics_effect_root}/src/effect/ge_sticker_sdf_cache.cpp",
     "${graphics_effect_root}/src/pipeline/ge_render.cpp",
     "${graphics_effect_root}/src/pipeline/ge_frame_cache.cpp",
     "${graphics_effect_root}/src/pipeline/ge_shader_cache.cpp",

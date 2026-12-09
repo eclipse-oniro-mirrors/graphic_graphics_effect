@@ -123,7 +123,7 @@ HWTEST_F(GEStickerHalftoneShaderTest, Preprocess_001, TestSize.Level1)
     Drawing::Rect rect(0, 0, 100, 100);
     // Should not crash when sticker is null
     shader.Preprocess(canvas, rect);
-    EXPECT_EQ(shader.cacheAnyPtr_, nullptr);
+    EXPECT_EQ(shader.decodedSdfImage_, nullptr);
 }
 
 /**
@@ -151,7 +151,7 @@ HWTEST_F(GEStickerHalftoneShaderTest, MakeDrawingShader_001, TestSize.Level1)
  */
 HWTEST_F(GEStickerHalftoneShaderTest, CalStickerHash_001, TestSize.Level1)
 {
-    // Halftone uses GEStickerOutlineShader::CalStickerHash (shared static method)
+    // CalStickerHash is the shared static method of GEStickerOutlineShader
     auto hash = GEStickerOutlineShader::CalStickerHash(image_, 64);
     EXPECT_NE(hash, 0u);
 

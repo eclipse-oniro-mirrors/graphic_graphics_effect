@@ -24,7 +24,6 @@
 #include "ge_log.h"
 #include "ge_shader_diagnostics.h"
 #include "ge_sticker_outline_shader.h"
-#include "ge_sticker_sdf_cache.h"
 
 namespace OHOS {
 namespace Rosen {
@@ -46,10 +45,6 @@ constexpr char STICKER_LASER_SHADER[] = R"(
 )";
 
 constexpr float LASER_INFLUENCE = 0.6f;
-// The decodable SDF range must stay strictly beyond the outline threshold: the card
-// shader's step(distance, outlineWidth) treats the saturated far-field value as
-// inside the outline when the range equals the threshold.
-constexpr float OUTLINE_RANGE_MARGIN_PX = 1.0f;
 
 struct StickerLaserCache {
     uint32_t hash = 0;
@@ -97,21 +92,32 @@ void GEStickerLaserShader::Preprocess(Drawing::Canvas& canvas, const Drawing::Re
         return;
     }
 
-    const float requiredRange = std::max(params_.outlineWidth + OUTLINE_RANGE_MARGIN_PX, params_.elevationShadowRadius);
+    const float requiredRange =
+        GEStickerOutlineShader::CalSdfRequiredRange(std::max(params_.outlineWidth, params_.elevationShadowRadius));
     const uint32_t inputHash = GEStickerOutlineShader::CalStickerHash(
         params_.sticker, GEStickerOutlineShader::CalSdfSpreadFactor(requiredRange));
     const StickerLaserCache emptyCache {};
     auto cache = UnpackStickerLaserCacheOrDefaultFunc(cacheAnyPtr_, emptyCache);
     if (cache.hash == inputHash && cache.decodedSdfImage != nullptr) {
+        GE_LOGD("GEStickerLaserShader::Preprocess sdfCache hit, hash %{public}u", inputHash);
         return;
     }
 
-    auto decodedSdfImage = GEStickerSDFCache::MakeCachedDecodedStickerSDFImage(canvas, params_.sticker, requiredRange);
+    auto sdfImage = GEStickerOutlineShader::MakeStickerSDFImage(canvas, params_.sticker, requiredRange);
+    if (sdfImage == nullptr) {
+        GE_LOGE("GEStickerLaserShader::Preprocess make SDF image failed");
+        cacheAnyPtr_ = nullptr;
+        return;
+    }
+
+    auto decodedSdfImage = GEStickerOutlineShader::MakeDecodedStickerSDFImage(
+        canvas, sdfImage, params_.sticker->GetImageInfo(), requiredRange);
     if (decodedSdfImage == nullptr) {
         GE_LOGE("GEStickerLaserShader::Preprocess make decoded SDF image failed");
         cacheAnyPtr_ = nullptr;
         return;
     }
+    GE_LOGD("GEStickerLaserShader::Preprocess sdfCache miss, hash %{public}u %{public}u", inputHash, cache.hash);
     StickerLaserCache cacheData { inputHash, decodedSdfImage };
     cacheAnyPtr_ = PackStickerLaserCacheFunc(std::move(cacheData));
 }

@@ -153,6 +153,20 @@ HWTEST_F(GEStickerOutlineShaderTest, CalSdfSpreadFactor_005, TestSize.Level1)
 }
 
 /**
+ * @tc.name: CalSdfRequiredRangeKeepsMargin
+ * @tc.desc: Verify CalSdfRequiredRange keeps the decodable SDF range beyond the effect range at a spread boundary
+ * @tc.type: FUNC
+ */
+HWTEST_F(GEStickerOutlineShaderTest, CalSdfRequiredRangeKeepsMargin, TestSize.Level1)
+{
+    EXPECT_FLOAT_EQ(GEStickerOutlineShader::CalSdfRequiredRange(0.0f), 8.0f);
+    EXPECT_FLOAT_EQ(GEStickerOutlineShader::CalSdfRequiredRange(24.0f), 32.0f);
+    // A 24px outline still resolves its anti-aliased edge when the spread factor switches from 8 to 16
+    EXPECT_EQ(GEStickerOutlineShader::CalSdfSpreadFactor(GEStickerOutlineShader::CalSdfRequiredRange(24.0f)), 8);
+    EXPECT_EQ(GEStickerOutlineShader::CalSdfSpreadFactor(GEStickerOutlineShader::CalSdfRequiredRange(24.5f)), 16);
+}
+
+/**
  * @tc.name: MakeDecodedStickerSDFImageZeroSize
  * @tc.desc: Verify MakeDecodedStickerSDFImage returns nullptr for null and zero-size sdfImage
  * @tc.type: FUNC
