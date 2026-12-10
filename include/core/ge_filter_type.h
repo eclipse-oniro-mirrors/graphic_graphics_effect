@@ -137,6 +137,7 @@ enum class GEFilterType : int32_t {
     PIXEL_STRETCH,
     PIXEL_STRETCH_PERCENT,
     COLOR_MATRIX_FILTER,
+    SWEEP_LIGHT_PARTICLE,
     MAX,
 };
 
