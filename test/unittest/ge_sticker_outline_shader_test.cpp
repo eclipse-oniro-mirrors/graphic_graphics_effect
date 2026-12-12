@@ -195,5 +195,79 @@ HWTEST_F(GEStickerOutlineShaderTest, MakeDecodedStickerSDFImageZeroSize, TestSiz
     }
 }
 
+/**
+ * @tc.name: MakeStickerSDFImageZeroSizeSticker
+ * @tc.desc: Verify MakeStickerSDFImage returns nullptr for a null or zero-size sticker
+ * @tc.type: FUNC
+ */
+HWTEST_F(GEStickerOutlineShaderTest, MakeStickerSDFImageZeroSizeSticker, TestSize.Level1)
+{
+    Drawing::Canvas canvas;
+    auto emptySticker = std::make_shared<Drawing::Image>();
+    ASSERT_NE(emptySticker, nullptr);
+    EXPECT_EQ(emptySticker->GetWidth(), 0);
+    EXPECT_EQ(emptySticker->GetHeight(), 0);
+
+    // Null sticker
+    EXPECT_EQ(GEStickerOutlineShader::MakeStickerSDFImage(canvas, nullptr), nullptr);
+    // 0x0 sticker
+    EXPECT_EQ(GEStickerOutlineShader::MakeStickerSDFImage(canvas, emptySticker), nullptr);
+
+    // Zero-width sticker
+    auto zeroWidth = CreateImage(0, smallImageSize);
+    if (zeroWidth != nullptr) {
+        EXPECT_EQ(GEStickerOutlineShader::MakeStickerSDFImage(canvas, zeroWidth), nullptr);
+    }
+
+    // Zero-height sticker
+    auto zeroHeight = CreateImage(smallImageSize, 0);
+    if (zeroHeight != nullptr) {
+        EXPECT_EQ(GEStickerOutlineShader::MakeStickerSDFImage(canvas, zeroHeight), nullptr);
+    }
+}
+
+/**
+ * @tc.name: MakeOutlineCardShaderZeroSizeImage
+ * @tc.desc: Verify MakeOutlineCardShader returns nullptr when the source or decoded SDF image has a zero dimension
+ * @tc.type: FUNC
+ */
+HWTEST_F(GEStickerOutlineShaderTest, MakeOutlineCardShaderZeroSizeImage, TestSize.Level1)
+{
+    const Drawing::Rect rect(0.0f, 0.0f, static_cast<float>(largeImageSize), static_cast<float>(largeImageSize));
+    const Vector2f lightDir(0.5f, 0.5f);
+    const Vector4f shadowColor(0.0f, 0.0f, 0.0f, 0.2f);
+    constexpr float outlineWidth = 4.0f;
+    constexpr float shadowRadius = 8.0f;
+    constexpr float shadowDistance = 4.0f;
+    auto makeCardShader = [rect, lightDir, shadowColor, outlineWidth, shadowRadius, shadowDistance](
+                              const std::shared_ptr<Drawing::Image>& srcImage,
+                              const std::shared_ptr<Drawing::Image>& decodedSdfImage) {
+        return GEStickerOutlineShader::MakeOutlineCardShader(
+            srcImage, decodedSdfImage, rect, outlineWidth, lightDir, shadowColor, shadowRadius, shadowDistance);
+    };
+
+    // Valid images compose a shader even without a GPU context
+    EXPECT_NE(makeCardShader(image50x50_, image100x100_), nullptr);
+
+    auto emptyImage = std::make_shared<Drawing::Image>();
+    ASSERT_NE(emptyImage, nullptr);
+    // 0x0 source image
+    EXPECT_EQ(makeCardShader(emptyImage, image100x100_), nullptr);
+    // 0x0 decoded SDF image
+    EXPECT_EQ(makeCardShader(image50x50_, emptyImage), nullptr);
+
+    // Zero-width source image
+    auto zeroWidth = CreateImage(0, smallImageSize);
+    if (zeroWidth != nullptr) {
+        EXPECT_EQ(makeCardShader(zeroWidth, image100x100_), nullptr);
+    }
+
+    // Zero-height decoded SDF image
+    auto zeroHeight = CreateImage(largeImageSize, 0);
+    if (zeroHeight != nullptr) {
+        EXPECT_EQ(makeCardShader(image50x50_, zeroHeight), nullptr);
+    }
+}
+
 } // namespace GraphicsEffectEngine
 } // namespace OHOS

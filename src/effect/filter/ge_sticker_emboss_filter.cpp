@@ -175,6 +175,10 @@ half4 main(float2 fragCoord)
 float CalOutputPxPerStickerPx(
     const std::shared_ptr<Drawing::Image>& image, const std::shared_ptr<Drawing::Image>& sticker)
 {
+    if (image == nullptr || image->GetWidth() <= 0 || image->GetHeight() <= 0 || sticker == nullptr ||
+        sticker->GetWidth() <= 0 || sticker->GetHeight() <= 0) {
+        return 0.0f;
+    }
     const float scaleX = static_cast<float>(image->GetWidth()) / static_cast<float>(sticker->GetWidth());
     const float scaleY = static_cast<float>(image->GetHeight()) / static_cast<float>(sticker->GetHeight());
     return (scaleX + scaleY) * 0.5f;
@@ -260,7 +264,8 @@ std::shared_ptr<Drawing::Image> GEStickerEmbossFilter::MakeDecodedStickerSDFImag
 std::shared_ptr<Drawing::Image> GEStickerEmbossFilter::MakeStickerEmbossImage(Drawing::Canvas& canvas,
     const std::shared_ptr<Drawing::Image> image, const std::shared_ptr<Drawing::Image> decodedSdfImage)
 {
-    if (image == nullptr || decodedSdfImage == nullptr || params_.sticker == nullptr) {
+    if (image == nullptr || decodedSdfImage == nullptr || params_.sticker == nullptr || image->GetWidth() <= 0 ||
+        image->GetHeight() <= 0 || params_.sticker->GetWidth() <= 0 || params_.sticker->GetHeight() <= 0) {
         GE_LOGE("GEStickerEmbossFilter::MakeStickerEmbossImage input is invalid.");
         return image;
     }

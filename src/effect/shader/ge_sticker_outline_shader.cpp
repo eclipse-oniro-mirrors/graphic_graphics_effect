@@ -133,6 +133,14 @@ std::shared_ptr<Drawing::RuntimeShaderBuilder> GetStickerOutlineCardBuilder()
     return std::make_shared<Drawing::RuntimeShaderBuilder>(g_stickerOutlineCardEffect);
 }
 
+std::shared_ptr<Drawing::ShaderEffect> MakeScaledImageShader(const Drawing::Image& image, float scaleX, float scaleY)
+{
+    Drawing::Matrix matrix;
+    matrix.SetScale(scaleX, scaleY);
+    return Drawing::ShaderEffect::CreateImageShader(image, Drawing::TileMode::CLAMP, Drawing::TileMode::CLAMP,
+        Drawing::SamplingOptions(Drawing::FilterMode::LINEAR), matrix);
+}
+
 constexpr char COMPOSITE_SHADER[] = R"(
 uniform shader cardTex;
 uniform shader contentTex;
@@ -205,6 +213,10 @@ std::shared_ptr<Drawing::Image> GEStickerOutlineShader::MakeStickerSDFImage(
         GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage sticker is nullptr.");
         return nullptr;
     }
+    if (sticker->GetWidth() <= 0 || sticker->GetHeight() <= 0) {
+        GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage sticker size is invalid.");
+        return nullptr;
+    }
 
     // Downsample the sticker to 1/4 resolution to reduce SDF generation cost
     Drawing::GEMESABlurShaderFilterParams downsampleParams {};
@@ -215,8 +227,8 @@ std::shared_ptr<Drawing::Image> GEStickerOutlineShader::MakeStickerSDFImage(
     const Drawing::SamplingOptions linear(Drawing::FilterMode::LINEAR);
     auto downsampledSticker = downsampleFilter.DownSamplingForEdge(
         canvas, sticker, stickerRect, linear, 1.0f / static_cast<float>(STICKER_SDF_DOWNSAMPLE));
-    if (downsampledSticker == nullptr) {
-        GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage downsampledSticker is nullptr.");
+    if (downsampledSticker == nullptr || downsampledSticker->GetWidth() <= 0 || downsampledSticker->GetHeight() <= 0) {
+        GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage downsampledSticker is invalid.");
         return nullptr;
     }
 
@@ -304,7 +316,8 @@ std::shared_ptr<Drawing::ShaderEffect> GEStickerOutlineShader::MakeOutlineCardSh
     float shadowRadius, float shadowDistance, const std::shared_ptr<Drawing::ShaderEffect>& bandColorShader,
     float bandInfluence)
 {
-    if (srcImage == nullptr || decodedSdfImage == nullptr || !rect.IsValid()) {
+    if (srcImage == nullptr || srcImage->GetWidth() <= 0 || srcImage->GetHeight() <= 0 || decodedSdfImage == nullptr ||
+        decodedSdfImage->GetWidth() <= 0 || decodedSdfImage->GetHeight() <= 0 || !rect.IsValid()) {
         GE_LOGE("GEStickerOutlineShader::MakeOutlineCardShader input is invalid.");
         return nullptr;
     }
@@ -323,20 +336,14 @@ std::shared_ptr<Drawing::ShaderEffect> GEStickerOutlineShader::MakeOutlineCardSh
     const float scaleX = width / static_cast<float>(srcImage->GetWidth());
     const float scaleY = height / static_cast<float>(srcImage->GetHeight());
 
-    Drawing::Matrix srcMatrix;
-    srcMatrix.SetScale(scaleX, scaleY);
-    auto srcImageShader = Drawing::ShaderEffect::CreateImageShader(*srcImage, Drawing::TileMode::CLAMP,
-        Drawing::TileMode::CLAMP, Drawing::SamplingOptions(Drawing::FilterMode::LINEAR), srcMatrix);
+    auto srcImageShader = MakeScaledImageShader(*srcImage, scaleX, scaleY);
     if (srcImageShader == nullptr) {
         GE_LOGE("GEStickerOutlineShader::MakeOutlineCardShader srcImageShader is nullptr.");
         return nullptr;
     }
 
-    Drawing::Matrix maskMatrix;
-    maskMatrix.SetScale(width / static_cast<float>(decodedSdfImage->GetWidth()),
+    auto maskShader = MakeScaledImageShader(*decodedSdfImage, width / static_cast<float>(decodedSdfImage->GetWidth()),
         height / static_cast<float>(decodedSdfImage->GetHeight()));
-    auto maskShader = Drawing::ShaderEffect::CreateImageShader(*decodedSdfImage, Drawing::TileMode::CLAMP,
-        Drawing::TileMode::CLAMP, Drawing::SamplingOptions(Drawing::FilterMode::LINEAR), maskMatrix);
     if (maskShader == nullptr) {
         GE_LOGE("GEStickerOutlineShader::MakeOutlineCardShader maskShader is nullptr.");
         return nullptr;

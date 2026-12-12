@@ -127,6 +127,25 @@ HWTEST_F(GEStickerHalftoneShaderTest, Preprocess_001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: PreprocessZeroSizeSticker
+ * @tc.desc: Verify Preprocess leaves no decoded SDF behind for a zero-size sticker
+ * @tc.type: FUNC
+ */
+HWTEST_F(GEStickerHalftoneShaderTest, PreprocessZeroSizeSticker, TestSize.Level1)
+{
+    Drawing::GEStickerHalftoneShaderParams params;
+    params.sticker_ = std::make_shared<Drawing::Image>();
+    ASSERT_NE(params.sticker_, nullptr);
+    GEStickerHalftoneShader shader(params);
+
+    Drawing::Canvas canvas;
+    Drawing::Rect rect(0.0f, 0.0f, 100.0f, 100.0f);
+    // Should not crash when sticker has a zero dimension
+    shader.Preprocess(canvas, rect);
+    EXPECT_EQ(shader.decodedSdfImage_, nullptr);
+}
+
+/**
  * @tc.name: MakeDrawingShader_001
  * @tc.desc: Verify MakeDrawingShader returns early when sticker is null
  * @tc.type: FUNC

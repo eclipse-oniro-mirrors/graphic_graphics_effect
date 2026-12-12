@@ -91,6 +91,24 @@ HWTEST_F(GEStickerLaserShaderTest, PreprocessNullSticker, TestSize.Level1)
 }
 
 /**
+ * @tc.name: PreprocessZeroSizeSticker
+ * @tc.desc: Verify Preprocess keeps the cache empty for a zero-size sticker
+ * @tc.type: FUNC
+ */
+HWTEST_F(GEStickerLaserShaderTest, PreprocessZeroSizeSticker, TestSize.Level1)
+{
+    Drawing::GEStickerLaserShaderParams params;
+    params.sticker = std::make_shared<Drawing::Image>();
+    ASSERT_NE(params.sticker, nullptr);
+    params.outlineWidth = 2.0f;
+    auto shader = std::make_shared<GEStickerLaserShader>(params);
+    ASSERT_TRUE(shader != nullptr);
+
+    shader->Preprocess(canvas_, src_);
+    EXPECT_EQ(shader->GetCache(), nullptr);
+}
+
+/**
  * @tc.name: PreprocessBuildsCache
  * @tc.desc: Verify Preprocess builds the SDF cache and the second call hits it
  * @tc.type: FUNC
