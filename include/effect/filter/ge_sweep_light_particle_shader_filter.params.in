@@ -1,0 +1,96 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+struct [[ge::params(type=SWEEP_LIGHT_PARTICLE, name="SweepLightParticle")]] GESweepLightParticleShaderFilterParams {
+    std::shared_ptr<Drawing::Image> depthImage = nullptr;
+
+    // P1 depth slice: normalized depth (0..1) and band shape of the sweep light.
+    [[ge::prop(min=-0.4f, max=1.4f)]]
+    float sweepTargetDepth = 0.597f;
+    [[ge::prop(min=0.01f, max=1.0f)]]
+    float sweepWaveWidth = 0.4338f;
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float sweepDepthIntensity = 0.781f;
+    [[ge::prop(min={0.0f, -5.0f}, max={5.0f, 0.0f},
+        cast_from="std::pair<float,float>", custom="PairToVector2fTransformer")]]
+    Vector2f sweepDepthMultiplier = Vector2f(1.4f, -1.4f);
+    [[ge::prop(min=-1.0f, max=1.0f)]]
+    float distortLead = 0.03751f;
+    [[ge::prop(min={0.0f, -2.0f}, max={2.0f, 0.0f},
+        cast_from="std::pair<float,float>", custom="PairToVector2fTransformer")]]
+    Vector2f distortMultiplier = Vector2f(0.81658f, -0.97841f);
+
+    // P2/P3 distortion: one shared factor drives both the uv prepass and the content/band warp.
+    [[ge::prop(min=-1.0f, max=1.0f)]]
+    float distortFactor = -0.30f;
+
+    // P4 particles: grid, per particle shape, motion and shading.
+    [[ge::prop(min=1.0f, max=100.0f)]]
+    float particleGridScale = 17.3321f;
+    [[ge::prop(min=0.0f, max=0.25f)]]
+    float particleSize = 0.14905f;
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float particleSizeRandomness = 0.27345f;
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float particlePositionJitter = 1.0f;
+    [[ge::prop(min=-10.0f, max=10.0f)]]
+    float particleMoveSpeed = 0.45068f;
+    [[ge::prop(min={1.0f, 0.1f}, max={10.0f, 3.0f},
+        cast_from="std::pair<float,float>", custom="PairToVector2fTransformer")]]
+    Vector2f particleLayerScale = Vector2f(6.35878f, 2.14402f);
+    [[ge::prop(min=0.01f, max=0.5f)]]
+    float particleBloomSize = 0.20464f;
+    [[ge::prop(min=0.0f, max=4.0f)]]
+    float particleBloomStrength = 2.80542f;
+    [[ge::prop(min=0.0f, max=5.0f)]]
+    float particleBrightness = 0.69136f;
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float particleOpacity = 1.0f;
+    [[ge::prop(min=0.1f, max=4.0f)]]
+    float particleDepthAcceleration = 1.83406f;
+    [[ge::prop(min={0.0f, 0.0f}, max={1.0f, 1.0f},
+        cast_from="std::pair<float,float>", custom="PairToVector2fTransformer")]]
+    Vector2f particleDensity = Vector2f(0.47351f, 0.10761f);
+    [[ge::prop(min={0.5f, 0.1f}, max={2.0f, 1.0f},
+        cast_from="std::pair<float,float>", custom="PairToVector2fTransformer")]]
+    Vector2f particleRadius = Vector2f(2.0f, 1.0f);
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float particleFlickerStrength = 0.67095f;
+    [[ge::prop(min=1.0f, max=20.0f)]]
+    float particleFlickerFreq = 15.9124f;
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float particleColorFromBg = 1.0f;
+    [[ge::prop(min=0.0f, max=2.0f)]]
+    float particleSaturation = 1.87805f;
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float particleProgress = 0.432f;
+    [[ge::prop(min={0.0f, 0.0f, 0.0f, 0.0f}, max={1.0f, 1.0f, 1.0f, 1.0f})]]
+    Vector4f particleColor = Vector4f(1.0f, 1.0f, 0.5608f, 1.0f);
+
+    // P5 band gated blend: how the particles and the sweep are mixed onto the source.
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float blendOpacity = 0.77011f;
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float blendMaskStrength = 0.0f;
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float particleStrength = 1.0f;
+    [[ge::prop(min={0.0f, 0.0f}, max={1.0f, 1.0f},
+        cast_from="std::pair<float,float>", custom="PairToVector2fTransformer")]]
+    Vector2f particleGate = Vector2f(0.3379f, 0.6984f);
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float sweepWhite = 0.5087f;
+    [[ge::prop(min=0.0f, max=1.0f)]]
+    float sweepBrightness = 0.5f;
+};

@@ -85,6 +85,7 @@ namespace Drawing {
 #include "effect/filter/ge_particle_aggregation_shader_filter.params.in"
 #include "effect/filter/ge_pixel_stretch_percent_shader_filter.params.in"
 #include "effect/filter/ge_pixel_stretch_shader_filter.params.in"
+#include "effect/filter/ge_sweep_light_particle_shader_filter.params.in"
 #include "effect/filter/ge_sdf_edge_light_filter.params.in"
 #include "effect/filter/ge_sdf_from_image_filter.params.in"
 #include "effect/filter/ge_sound_wave_filter.params.in"
