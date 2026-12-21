@@ -326,35 +326,21 @@ static constexpr char SINGLE_FEATHERING_BORDER_LIGHT_SHADER_STRING[](R"(
 
 static constexpr char PHONG_SHADER_STRING[](R"(
     uniform vec4 lightPos[12];
-    uniform vec4 viewPos[12];
     uniform vec4 specularLightColor[12];
     uniform float specularStrength[12];
     uniform float enableDither;
     uniform float ditherAlphaThreshold;
 
     mediump vec4 main(vec2 drawing_coord) {
-        vec4 lightColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float ambientStrength = 0.0;
-        vec4 diffuseColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float diffuseStrength = 0.0;
-        float shininess = 8.0;
         mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
-        vec4 NormalMap = vec4(0.0, 0.0, 1.0, 0.0);
-        vec4 ambient = lightColor * ambientStrength;
-        vec3 norm = normalize(NormalMap.rgb);
-
         for (int i = 0; i < 12; i++) {
             if (abs(specularStrength[i]) > 0.01) {
-                vec3 lightDir = normalize(vec3(lightPos[i].xy - drawing_coord, lightPos[i].z));
-                float diff = max(dot(norm, lightDir), 0.0);
-                vec4 diffuse = diff * lightColor;
-                vec3 viewDir = normalize(vec3(viewPos[i].xy - drawing_coord, viewPos[i].z));
-                vec3 halfwayDir = normalize(lightDir + viewDir);
-                float spec = pow(max(dot(norm, halfwayDir), 0.0), shininess);
-                vec4 specular = lightColor * spec;
-                vec4 o = ambient + diffuse * diffuseStrength * diffuseColor;
-                vec4 specularColor = specularLightColor[i];
-                fragColor = fragColor + o + specular * specularStrength[i] * specularColor;
+                vec2 dxy = lightPos[i].xy - drawing_coord;
+                float d2 = dxy.x * dxy.x + dxy.y * dxy.y + lightPos[i].z * lightPos[i].z;
+                float c = max(lightPos[i].z * inversesqrt(d2), 0.0);
+                float c2 = c * c;
+                float c4 = c2 * c2;
+                fragColor += c4 * c4 * specularStrength[i] * specularLightColor[i];
             }
         }
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
@@ -368,34 +354,20 @@ static constexpr char PHONG_SHADER_STRING[](R"(
 
 static constexpr char SINGLE_PHONG_SHADER_STRING[](R"(
     uniform vec4 lightPos[1];
-    uniform vec4 viewPos[1];
     uniform vec4 specularLightColor[1];
     uniform float specularStrength[1];
     uniform float enableDither;
     uniform float ditherAlphaThreshold;
 
     mediump vec4 main(vec2 drawing_coord) {
-        vec4 lightColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float ambientStrength = 0.0;
-        vec4 diffuseColor = vec4(1.0, 1.0, 1.0, 1.0);
-        float diffuseStrength = 0.0;
-        float shininess = 8.0;
         mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
-        vec4 NormalMap = vec4(0.0, 0.0, 1.0, 0.0);
-        vec4 ambient = lightColor * ambientStrength;
-        vec3 norm = normalize(NormalMap.rgb);
-
         if (abs(specularStrength[0]) > 0.01) {
-            vec3 lightDir = normalize(vec3(lightPos[0].xy - drawing_coord, lightPos[0].z));
-            float diff = max(dot(norm, lightDir), 0.0);
-            vec4 diffuse = diff * lightColor;
-            vec3 viewDir = normalize(vec3(viewPos[0].xy - drawing_coord, viewPos[0].z));
-            vec3 halfwayDir = normalize(lightDir + viewDir);
-            float spec = pow(max(dot(norm, halfwayDir), 0.0), shininess);
-            vec4 specular = lightColor * spec;
-            vec4 o = ambient + diffuse * diffuseStrength * diffuseColor;
-            vec4 specularColor = specularLightColor[0];
-            fragColor = fragColor + o + specular * specularStrength[0] * specularColor;
+            vec2 dxy = lightPos[0].xy - drawing_coord;
+            float d2 = dxy.x * dxy.x + dxy.y * dxy.y + lightPos[0].z * lightPos[0].z;
+            float c = max(lightPos[0].z * inversesqrt(d2), 0.0);
+            float c2 = c * c;
+            float c4 = c2 * c2;
+            fragColor += c4 * c4 * specularStrength[0] * specularLightColor[0];
         }
         if (enableDither > 0.5 && fragColor.a < ditherAlphaThreshold) {
             float ditherVal = fract(52.9829 * fract(dot(vec2(0.06711056, 0.00583715), floor(drawing_coord))));
@@ -456,6 +428,98 @@ static constexpr char SDF_CONTENT_AND_BORDER_LIGHT_SHADER_STRING[](R"(
     }
 )");
 
+static constexpr char PHONG_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
+    uniform vec4 lightPos[12];
+    uniform vec4 specularLightColor[12];
+    uniform float specularStrength[12];
+    uniform vec2 borderCenter;
+    uniform vec2 borderHalf;
+    uniform float cornerRadius;
+    uniform float borderWidth;
+    uniform float featherInner;
+    uniform float featherOuter;
+
+    float sdRoundedBox(vec2 p, vec2 b, float r)
+    {
+        vec2 q = abs(p) - b + r;
+        return (min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r);
+    }
+
+    mediump vec4 main(vec2 drawing_coord) {
+        float halfBorderWidth = borderWidth * 0.5;
+        vec2 q = abs(drawing_coord - borderCenter) - borderHalf;
+        float m = max(q.x, q.y);
+        if (m >= halfBorderWidth || m <= -max(cornerRadius, halfBorderWidth + featherInner)) {
+            return vec4(0.0);
+        }
+        float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
+        float bandWeight = smoothstep(-halfBorderWidth - featherInner, -halfBorderWidth, bandSd) *
+            (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
+        if (bandWeight <= 0.0) {
+            return vec4(0.0);
+        }
+
+        mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
+        for (int i = 0; i < 12; i++) {
+            if (abs(specularStrength[i]) > 0.01) {
+                vec2 dxy = lightPos[i].xy - drawing_coord;
+                float d2 = dxy.x * dxy.x + dxy.y * dxy.y + lightPos[i].z * lightPos[i].z;
+                float c = max(lightPos[i].z * inversesqrt(d2), 0.0);
+                float c2 = c * c;
+                float c4 = c2 * c2;
+                fragColor += c4 * c4 * specularStrength[i] * specularLightColor[i];
+            }
+        }
+        fragColor *= bandWeight;
+        return fragColor;
+    }
+)");
+
+static constexpr char SINGLE_PHONG_BORDER_BAND_LIGHT_SHADER_STRING[](R"(
+    uniform vec4 lightPos[1];
+    uniform vec4 specularLightColor[1];
+    uniform float specularStrength[1];
+    uniform vec2 borderCenter;
+    uniform vec2 borderHalf;
+    uniform float cornerRadius;
+    uniform float borderWidth;
+    uniform float featherInner;
+    uniform float featherOuter;
+
+    float sdRoundedBox(vec2 p, vec2 b, float r)
+    {
+        vec2 q = abs(p) - b + r;
+        return (min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r);
+    }
+
+    mediump vec4 main(vec2 drawing_coord) {
+        float halfBorderWidth = borderWidth * 0.5;
+        vec2 q = abs(drawing_coord - borderCenter) - borderHalf;
+        float m = max(q.x, q.y);
+        if (m >= halfBorderWidth || m <= -max(cornerRadius, halfBorderWidth + featherInner)) {
+            return vec4(0.0);
+        }
+        float bandSd = sdRoundedBox(drawing_coord - borderCenter, borderHalf, cornerRadius);
+        float bandWeight = smoothstep(-halfBorderWidth - featherInner, -halfBorderWidth, bandSd) *
+            (1.0 - smoothstep(halfBorderWidth - featherOuter, halfBorderWidth, bandSd));
+        if (bandWeight <= 0.0) {
+            return vec4(0.0);
+        }
+
+        mediump vec4 fragColor = vec4(0.0, 0.0, 0.0, 0.0);
+        if (abs(specularStrength[0]) > 0.01) {
+            vec2 dxy = lightPos[0].xy - drawing_coord;
+            float d2 = dxy.x * dxy.x + dxy.y * dxy.y + lightPos[0].z * lightPos[0].z;
+            float c = max(lightPos[0].z * inversesqrt(d2), 0.0);
+            float c2 = c * c;
+            float c4 = c2 * c2;
+            fragColor += c4 * c4 * specularStrength[0] * specularLightColor[0];
+        }
+        fragColor *= bandWeight;
+        return fragColor;
+    }
+)");
+
 Drawing::RuntimeEffectOptions g_highpUVOption{ .useHighpLocalCoords = true };
 
 Drawing::RoundRect Convert(const Drawing::GERRect geRect)
@@ -498,6 +562,32 @@ GEPointLightShaderParamsUser Convert(const Drawing::GEPointLightShaderParams& in
         out.sdfShaderEffect = in.shape->GenerateDrawingShader(out.sdfDrawRect.GetWidth(), out.sdfDrawRect.GetHeight());
     }
     return out;
+}
+
+float GetBorderInnerFeather(float borderWidth)
+{
+    constexpr float minInnerFeather = 1.0f;
+    return std::min(borderWidth * 0.5f, std::max(minInnerFeather, borderWidth * 0.25f));
+}
+
+float GetBorderOuterFeather(float borderWidth)
+{
+    constexpr float minOuterFeather = 1.0f;
+    return std::min(borderWidth * 0.5f, std::max(minOuterFeather, borderWidth * 0.25f));
+}
+
+void SetBorderBandUniforms(const std::shared_ptr<Drawing::RuntimeShaderBuilder>& builder,
+    const Drawing::RoundRect& bandRRect, float borderWidth, float featherInner, float featherOuter)
+{
+    const auto& rect = bandRRect.GetRect();
+    builder->SetUniform("borderCenter", rect.GetLeft() + rect.GetWidth() * 0.5f,
+        rect.GetTop() + rect.GetHeight() * 0.5f);
+    builder->SetUniform("borderHalf", rect.GetWidth() * 0.5f, rect.GetHeight() * 0.5f);
+    builder->SetUniform("cornerRadius",
+        bandRRect.GetCornerRadius(Drawing::RoundRect::CornerPos::TOP_LEFT_POS).GetX());
+    builder->SetUniform("borderWidth", borderWidth);
+    builder->SetUniform("featherInner", featherInner);
+    builder->SetUniform("featherOuter", featherOuter);
 }
 } // namespace
 
@@ -772,6 +862,24 @@ std::shared_ptr<Drawing::RuntimeShaderBuilder> GEPointLightShader::GetSDFContent
     return shaderBuilder;
 }
 
+std::shared_ptr<Drawing::RuntimeShaderBuilder> GEPointLightShader::GetPhongBorderBandShaderBuilder(size_t lightLength)
+{
+    static thread_local std::shared_ptr<Drawing::RuntimeShaderBuilder> singleLightShaderBuilder;
+    static thread_local std::shared_ptr<Drawing::RuntimeShaderBuilder> multiLightShaderBuilder;
+    auto& shaderBuilder = lightLength == 1 ? singleLightShaderBuilder : multiLightShaderBuilder;
+    if (shaderBuilder) {
+        return shaderBuilder;
+    }
+    std::shared_ptr<Drawing::RuntimeEffect> effect = lightLength == 1 ?
+        GECreateRuntimeEffectForShader(std::string(SINGLE_PHONG_BORDER_BAND_LIGHT_SHADER_STRING), g_highpUVOption) :
+        GECreateRuntimeEffectForShader(std::string(PHONG_BORDER_BAND_LIGHT_SHADER_STRING), g_highpUVOption);
+    if (!effect) {
+        GE_LOGE("GEPointLightShader::GetPhongBorderBandShaderBuilder effect is null");
+        return nullptr;
+    }
+    shaderBuilder = std::make_shared<Drawing::RuntimeShaderBuilder>(std::move(effect));
+    return shaderBuilder;
+}
 std::shared_ptr<Drawing::RuntimeShaderBuilder> GEPointLightShader::MakeFeatheringBoardLightShaderBuilder
     (size_t lightLength) const
 {
@@ -825,6 +933,19 @@ std::shared_ptr<Drawing::RuntimeShaderBuilder> GEPointLightShader::MakeNormalLig
     return builder;
 }
 
+std::shared_ptr<Drawing::RuntimeShaderBuilder> GEPointLightShader::MakePhongBorderBandShaderBuilder
+    (size_t lightLength) const
+{
+    auto builder = GetPhongBorderBandShaderBuilder(lightLength);
+    if (!builder) {
+        GE_LOGE("GEPointLightShader::MakePhongBorderBandShaderBuilder effect is null");
+        return nullptr;
+    }
+    float featherInner = GetBorderInnerFeather(params_.borderWidth);
+    float featherOuter = GetBorderOuterFeather(params_.borderWidth);
+    SetBorderBandUniforms(builder, params_.borderRRect, params_.borderWidth, featherInner, featherOuter);
+    return builder;
+}
 bool GEPointLightShader::DrawSDFContentLight(Drawing::Canvas& canvas,
     std::shared_ptr<Drawing::ShaderEffect>& lightShaderEffect, Drawing::Brush& brush) const
 {
@@ -968,15 +1089,33 @@ void GEPointLightShader::DrawBorderLight(Drawing::Canvas& canvas,
     for (int i = 0; i < MAX_LIGHT_SOURCES; i++) {
         specularStrengthArr[i] = lightIntensityArray[i];
     }
-    lightBuilder->SetUniform("specularStrength", specularStrengthArr, MAX_LIGHT_SOURCES);
-    std::shared_ptr<Drawing::ShaderEffect> shader = lightBuilder->MakeShader(nullptr, false);
     if (params_.sdfShaderEffect) {
+        lightBuilder->SetUniform("specularStrength", specularStrengthArr, MAX_LIGHT_SOURCES);
+        std::shared_ptr<Drawing::ShaderEffect> shader = lightBuilder->MakeShader(nullptr, false);
         DrawSDFBorderLight(canvas, shader);
         return;
     }
-
-    pen.SetShaderEffect(shader);
     float borderWidth = std::ceil(params_.borderWidth);
+    std::shared_ptr<Drawing::ShaderEffect> shader;
+    if (params_.illuminatedType == IlluminatedType::BORDER ||
+        params_.illuminatedType == IlluminatedType::BLEND_BORDER ||
+        params_.illuminatedType == IlluminatedType::BORDER_CONTENT ||
+        params_.illuminatedType == IlluminatedType::BLEND_BORDER_CONTENT) {
+        auto bandBuilder = MakePhongBorderBandShaderBuilder(params_.lightSources.size());
+        if (!bandBuilder) {
+            GE_LOGE("GEPointLightShader::DrawBorderLight bandBuilder is null");
+            return;
+        }
+        std::array<float, MAX_LIGHT_SOURCES> bandLightIntensity = { 0 };
+        ProcessLightSourcesData(bandLightIntensity, bandBuilder);
+        bandBuilder->SetUniform("specularStrength", specularStrengthArr, MAX_LIGHT_SOURCES);
+        shader = bandBuilder->MakeShader(nullptr, false);
+        borderWidth += GetBorderInnerFeather(params_.borderWidth) * 2.0f;
+    } else {
+        lightBuilder->SetUniform("specularStrength", specularStrengthArr, MAX_LIGHT_SOURCES);
+        shader = lightBuilder->MakeShader(nullptr, false);
+    }
+    pen.SetShaderEffect(shader);
     pen.SetWidth(borderWidth);
     if ((params_.illuminatedType == IlluminatedType::BLEND_BORDER) ||
         (params_.illuminatedType == IlluminatedType::BLEND_BORDER_CONTENT)) {
@@ -1002,15 +1141,33 @@ void GEPointLightShader::DrawSingleBorderLight(Drawing::Canvas& canvas,
     GE_LOGD("GEPointLightShader::DrawSingleBorderLight");
     float specularStrengthArr[1] = { 0 };
     specularStrengthArr[0] = lightIntensityArray[0];
-    lightBuilder->SetUniform("specularStrength", specularStrengthArr, 1);
-    std::shared_ptr<Drawing::ShaderEffect> shader = lightBuilder->MakeShader(nullptr, false);
     if (params_.sdfShaderEffect) {
+        lightBuilder->SetUniform("specularStrength", specularStrengthArr, 1);
+        std::shared_ptr<Drawing::ShaderEffect> shader = lightBuilder->MakeShader(nullptr, false);
         DrawSDFBorderLight(canvas, shader);
         return;
     }
-
-    pen.SetShaderEffect(shader);
     float borderWidth = std::ceil(params_.borderWidth);
+    std::shared_ptr<Drawing::ShaderEffect> shader;
+    if (params_.illuminatedType == IlluminatedType::BORDER ||
+        params_.illuminatedType == IlluminatedType::BLEND_BORDER ||
+        params_.illuminatedType == IlluminatedType::BORDER_CONTENT ||
+        params_.illuminatedType == IlluminatedType::BLEND_BORDER_CONTENT) {
+        auto bandBuilder = MakePhongBorderBandShaderBuilder(1);
+        if (!bandBuilder) {
+            GE_LOGE("GEPointLightShader::DrawSingleBorderLight bandBuilder is null");
+            return;
+        }
+        std::array<float, 1> bandLightIntensity = { 0 };
+        ProcessSingleLightSourcesData(bandLightIntensity, bandBuilder);
+        bandBuilder->SetUniform("specularStrength", specularStrengthArr, 1);
+        shader = bandBuilder->MakeShader(nullptr, false);
+        borderWidth += GetBorderInnerFeather(params_.borderWidth) * 2.0f;
+    } else {
+        lightBuilder->SetUniform("specularStrength", specularStrengthArr, 1);
+        shader = lightBuilder->MakeShader(nullptr, false);
+    }
+    pen.SetShaderEffect(shader);
     pen.SetWidth(borderWidth);
     if ((params_.illuminatedType == IlluminatedType::BLEND_BORDER) ||
         (params_.illuminatedType == IlluminatedType::BLEND_BORDER_CONTENT)) {

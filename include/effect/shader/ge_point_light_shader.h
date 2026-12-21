@@ -109,9 +109,11 @@ private:
     static std::shared_ptr<Drawing::RuntimeShaderBuilder> GetSDFContentLightShaderBuilder();
     static std::shared_ptr<Drawing::RuntimeShaderBuilder> GetSDFBorderLightShaderBuilder();
     static std::shared_ptr<Drawing::RuntimeShaderBuilder> GetSDFContentAndBorderLightShaderBuilder();
+    static std::shared_ptr<Drawing::RuntimeShaderBuilder> GetPhongBorderBandShaderBuilder(size_t lightLength);
 
     std::shared_ptr<Drawing::RuntimeShaderBuilder> MakeFeatheringBoardLightShaderBuilder(size_t lightLength) const;
     std::shared_ptr<Drawing::RuntimeShaderBuilder> MakeNormalLightShaderBuilder(size_t lightLength) const;
+    std::shared_ptr<Drawing::RuntimeShaderBuilder> MakePhongBorderBandShaderBuilder(size_t lightLength) const;
 
     void DrawContentLight(Drawing::Canvas& canvas, std::shared_ptr<Drawing::RuntimeShaderBuilder>& lightBuilder,
         Drawing::Brush& brush, const std::array<float, MAX_LIGHT_SOURCES>& lightIntensityArray) const;
