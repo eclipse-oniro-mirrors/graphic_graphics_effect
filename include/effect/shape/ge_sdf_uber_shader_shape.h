@@ -116,11 +116,6 @@ public:
         return static_cast<GESDFUberType>(params_.uberType);
     }
 
-    void CopyState(const GESdfUberShaderShape& shape)
-    {
-        params_ = shape.params_;
-    }
-
     static bool IsAffineTransform(const Drawing::Matrix& matrix)
     {
         constexpr float AFFINE_EPSILON = 1e-6f;

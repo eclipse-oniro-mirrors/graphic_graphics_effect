@@ -259,35 +259,6 @@ HWTEST_F(GESDFPathShaderShapeTest, GetOffset_001, TestSize.Level1)
 }
 
 /**
- * @tc.name: CopyState_001
- * @tc.desc: Verify CopyState correctly copies parameters
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFPathShaderShapeTest, CopyState_001, TestSize.Level1)
-{
-    GESDFPathShapeParams param1;
-    Drawing::Path path1;
-    path1.MoveTo(10.0f, 20.0f);
-    param1.path = path1;
-    param1.offset = Vector2f(5.0f, 10.0f);
-
-    GESDFPathShapeParams param2;
-    Drawing::Path path2;
-    path2.MoveTo(30.0f, 40.0f);
-    path2.LineTo(50.0f, 60.0f);
-    param2.path = path2;
-    param2.offset = Vector2f(15.0f, 25.0f);
-
-    GESDFPathShaderShape shape1(param1);
-    GESDFPathShaderShape shape2(param2);
-
-    shape1.CopyState(shape2);
-    EXPECT_TRUE(shape1.GetPath().IsValid());
-    EXPECT_EQ(shape1.GetOffset().x_, 15.0f);
-    EXPECT_EQ(shape1.GetOffset().y_, 25.0f);
-}
-
-/**
  * @tc.name: PreprocessValidParamstest_001
  * @tc.desc: Verify Preprocess with valid scenarios including valid rect, proper path,
  *            different rect sizes, scale and offset

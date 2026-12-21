@@ -46,11 +46,6 @@ public:
         return params_.image;
     }
 
-    void CopyState(const GESDFPixelmapShaderShape& shape)
-    {
-        params_ = shape.params_;
-    }
-
     bool HasType(const GESDFShapeType type) const override
     {
         return type == GESDFShapeType::PIXELMAP;

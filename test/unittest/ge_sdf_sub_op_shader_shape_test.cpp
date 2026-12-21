@@ -183,7 +183,7 @@ HWTEST_F(GESDFSubOpShaderShapeTest, SmoothGenerateDrawingShaderHasNormal_001, Te
 
 /**
  * @tc.name: ShapeState_001
- * @tc.desc: Verify sub shape type, HasType, Preprocess, and CopyState branches
+ * @tc.desc: Verify sub shape type, HasType, Preprocess
  * @tc.type: FUNC
  */
 HWTEST_F(GESDFSubOpShaderShapeTest, ShapeState_001, TestSize.Level1)
@@ -201,34 +201,7 @@ HWTEST_F(GESDFSubOpShaderShapeTest, ShapeState_001, TestSize.Level1)
     Rect rect = {0.0f, 0.0f, TEST_WIDTH, TEST_HEIGHT};
     shape.Preprocess(canvas, rect, false);
 
-    GESDFSubOpShapeParams emptyParam;
-    GESDFSubOpShaderShape emptyShape(emptyParam);
-    emptyShape.CopyState(shape);
-    EXPECT_TRUE(emptyShape.HasType(GESDFShapeType::RRECT));
     GTEST_LOG_(INFO) << "GESDFSubOpShaderShapeTest ShapeState_001 end";
-}
-
-/**
- * @tc.name: BaseCopyStateSubOp_001
- * @tc.desc: Verify base SDF shader shape CopyState dispatches to sub op shape
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFSubOpShaderShapeTest, BaseCopyStateSubOp_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GESDFSubOpShaderShapeTest BaseCopyStateSubOp_001 start";
-    GESDFSubOpShapeParams param;
-    param.left = CreateTestShape();
-    GESDFSubOpShaderShape shape(param);
-
-    GESDFSubOpShapeParams emptyParam;
-    GESDFSubOpShaderShape emptyShape(emptyParam);
-    EXPECT_FALSE(emptyShape.HasType(GESDFShapeType::RRECT));
-
-    GESDFShaderShape& baseEmptyShape = emptyShape;
-    const GESDFShaderShape& baseShape = shape;
-    baseEmptyShape.CopyState(baseShape);
-    EXPECT_TRUE(emptyShape.HasType(GESDFShapeType::RRECT));
-    GTEST_LOG_(INFO) << "GESDFSubOpShaderShapeTest BaseCopyStateSubOp_001 end";
 }
 
 /**
@@ -254,7 +227,7 @@ HWTEST_F(GESDFSubOpShaderShapeTest, PreprocessRightShape_001, TestSize.Level1)
 
 /**
  * @tc.name: SmoothShapeState_001
- * @tc.desc: Verify smooth sub shape type, HasType, Preprocess, and CopyState branches
+ * @tc.desc: Verify smooth sub shape type, HasType, Preprocess
  * @tc.type: FUNC
  */
 HWTEST_F(GESDFSubOpShaderShapeTest, SmoothShapeState_001, TestSize.Level1)
@@ -272,36 +245,9 @@ HWTEST_F(GESDFSubOpShaderShapeTest, SmoothShapeState_001, TestSize.Level1)
     Rect rect = {0.0f, 0.0f, TEST_WIDTH, TEST_HEIGHT};
     shape.Preprocess(canvas, rect, true);
 
-    GESDFSmoothSubOpShapeParams emptyParam;
-    GESDFSmoothSubOpShaderShape emptyShape(emptyParam);
-    emptyShape.CopyState(shape);
-    EXPECT_TRUE(emptyShape.HasType(GESDFShapeType::RRECT));
     GTEST_LOG_(INFO) << "GESDFSubOpShaderShapeTest SmoothShapeState_001 end";
 }
 
-/**
- * @tc.name: BaseCopyStateSmoothSubOp_001
- * @tc.desc: Verify base SDF shader shape CopyState dispatches to smooth sub op shape
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFSubOpShaderShapeTest, BaseCopyStateSmoothSubOp_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GESDFSubOpShaderShapeTest BaseCopyStateSmoothSubOp_001 start";
-    GESDFSmoothSubOpShapeParams param;
-    param.left = CreateTestShape();
-    param.spacing = TEST_SPACING;
-    GESDFSmoothSubOpShaderShape shape(param);
-
-    GESDFSmoothSubOpShapeParams emptyParam;
-    GESDFSmoothSubOpShaderShape emptyShape(emptyParam);
-    EXPECT_FALSE(emptyShape.HasType(GESDFShapeType::RRECT));
-
-    GESDFShaderShape& baseEmptyShape = emptyShape;
-    const GESDFShaderShape& baseShape = shape;
-    baseEmptyShape.CopyState(baseShape);
-    EXPECT_TRUE(emptyShape.HasType(GESDFShapeType::RRECT));
-    GTEST_LOG_(INFO) << "GESDFSubOpShaderShapeTest BaseCopyStateSmoothSubOp_001 end";
-}
 } // namespace Drawing
 } // namespace Rosen
 } // namespace OHOS

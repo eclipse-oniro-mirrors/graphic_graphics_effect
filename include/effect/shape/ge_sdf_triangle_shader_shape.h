@@ -60,11 +60,6 @@ public:
         return params_.radius;
     }
 
-    void CopyState(const GESDFTriangleShaderShape& shape)
-    {
-        params_ = shape.params_;
-    }
-
     bool HasType(const GESDFShapeType type) const override
     {
         return type == GESDFShapeType::TRIANGLE;

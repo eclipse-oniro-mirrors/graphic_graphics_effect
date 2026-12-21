@@ -175,35 +175,6 @@ HWTEST_F(GESDFEllipseShaderShapeTest, GetSize_001, TestSize.Level1)
 }
 
 /**
- * @tc.name: CopyState_001
- * @tc.desc: Verify CopyState correctly copies parameters
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFEllipseShaderShapeTest, CopyState_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GESDFEllipseShaderShapeTest CopyState_001 start";
-    GESDFEllipseShapeParams param1;
-    param1.center = Vector2f(100.0f, 120.0f);
-    param1.width = 60.0f;
-    param1.height = 40.0f;
-
-    GESDFEllipseShapeParams param2;
-    param2.center = Vector2f(50.0f, 70.0f);
-    param2.width = 20.0f;
-    param2.height = 30.0f;
-
-    GESDFEllipseShaderShape shape1(param1);
-    GESDFEllipseShaderShape shape2(param2);
-    shape1.CopyState(shape2);
-
-    EXPECT_EQ(shape1.GetCenter().x_, 50.0f);
-    EXPECT_EQ(shape1.GetCenter().y_, 70.0f);
-    EXPECT_EQ(shape1.GetWidth(), 20.0f);
-    EXPECT_EQ(shape1.GetHeight(), 30.0f);
-    GTEST_LOG_(INFO) << "GESDFEllipseShaderShapeTest CopyState_001 end";
-}
-
-/**
  * @tc.name: GetSDFEllipseShaderShapeBuilder_001
  * @tc.desc: Verify GetSDFEllipseShaderShapeBuilder returns valid builder
  * @tc.type: FUNC

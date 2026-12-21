@@ -294,43 +294,6 @@ HWTEST_F(GESDFUnionOpShaderShapeTest, GetSDFUnionOp_001, TestSize.Level1)
 }
 
 /**
- * @tc.name: CopyState_001
- * @tc.desc: Verify CopyState correctly copies parameters
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFUnionOpShaderShapeTest, CopyState_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GESDFUnionOpShaderShapeTest CopyState_001 start";
-    GESDFUnionOpShapeParams param1;
-    param1.left = CreateTestShape();
-    param1.right = CreateTestShape();
-    param1.op = GESDFUnionOp::UNION;
-    param1.spacing = 5.0f;
-
-    GESDFUnionOpShapeParams param2;
-    param2.left = CreateTestShape();
-    param2.right = CreateTestShape();
-    param2.op = GESDFUnionOp::SMOOTH_UNION;
-    param2.spacing = 10.0f;
-
-    GESDFUnionOpShaderShape shape1(param1);
-    GESDFUnionOpShaderShape shape2(param2);
-
-    // Verify initial state is different
-    EXPECT_EQ(shape1.GetSDFUnionOp(), GESDFUnionOp::UNION);
-    EXPECT_FLOAT_EQ(shape1.GetSpacing(), 5.0f);
-    EXPECT_EQ(shape2.GetSDFUnionOp(), GESDFUnionOp::SMOOTH_UNION);
-    EXPECT_FLOAT_EQ(shape2.GetSpacing(), 10.0f);
-
-    // Copy state and verify
-    shape1.CopyState(shape2);
-    EXPECT_EQ(shape1.GetSDFUnionOp(), GESDFUnionOp::SMOOTH_UNION);
-    EXPECT_FLOAT_EQ(shape1.GetSpacing(), 10.0f);
-
-    GTEST_LOG_(INFO) << "GESDFUnionOpShaderShapeTest CopyState_001 end";
-}
-
-/**
  * @tc.name: GetSDFUnionBuilder_001
  * @tc.desc: Verify GetSDFUnionBuilder returns valid builder
  * @tc.type: FUNC

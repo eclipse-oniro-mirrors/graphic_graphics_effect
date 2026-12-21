@@ -218,69 +218,6 @@ HWTEST_F(GESDFRRectShaderShapeTest, GetRRect_001, TestSize.Level1)
 }
 
 /**
- * @tc.name: CopyState_001
- * @tc.desc: Verify CopyState correctly copies parameters
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFRRectShaderShapeTest, CopyState_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GESDFRRectShaderShapeTest CopyState_001 start";
-    GESDFRRectShapeParams param1;
-    param1.rrect = {10.0f, 20.0f, 100.0f, 200.0f};
-    param1.rrect.SetCornerRadius(15.0f, 15.0f);
-
-    GESDFRRectShapeParams param2;
-    param2.rrect = {5.0f, 10.0f, 50.0f, 100.0f};
-    param2.rrect.SetCornerRadius(8.0f, 8.0f);
-
-    GESDFRRectShaderShape shape1(param1);
-    GESDFRRectShaderShape shape2(param2);
-
-    // Verify initial state is different
-    EXPECT_FLOAT_EQ(shape1.GetRRect().left_, 10.0f);
-    EXPECT_FLOAT_EQ(shape2.GetRRect().left_, 5.0f);
-
-    // Copy state and verify
-    shape1.CopyState(shape2);
-    EXPECT_FLOAT_EQ(shape1.GetRRect().left_, 5.0f);
-    EXPECT_FLOAT_EQ(shape1.GetRRect().top_, 10.0f);
-    EXPECT_FLOAT_EQ(shape1.GetRRect().width_, 50.0f);
-    EXPECT_FLOAT_EQ(shape1.GetRRect().height_, 100.0f);
-    EXPECT_FLOAT_EQ(shape1.GetRRect().radius_[GERRect::TOP_LEFT].x_, 8.0f);
-    EXPECT_FLOAT_EQ(shape1.GetRRect().radius_[GERRect::TOP_LEFT].y_, 8.0f);
-
-    GTEST_LOG_(INFO) << "GESDFRRectShaderShapeTest CopyState_001 end";
-}
-
-/**
- * @tc.name: CopyState_002
- * @tc.desc: Verify CopyState preserves per-corner radii
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFRRectShaderShapeTest, CopyState_002, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GESDFRRectShaderShapeTest CopyState_002 start";
-    GESDFRRectShapeParams param1;
-    param1.rrect = {10.0f, 20.0f, 100.0f, 200.0f};
-    param1.rrect.SetCornerRadius(15.0f, 15.0f);
-
-    GESDFRRectShapeParams param2;
-    param2.rrect = {5.0f, 10.0f, 50.0f, 100.0f};
-    param2.rrect.SetCornerRadius(8.0f, 8.0f);
-    param2.rrect.SetCornerRadius(Vector4f(2.0f, 4.0f, 6.0f, 8.0f));
-
-    GESDFRRectShaderShape shape1(param1);
-    GESDFRRectShaderShape shape2(param2);
-
-    shape1.CopyState(shape2);
-    EXPECT_FLOAT_EQ(shape1.GetRRect().radius_[GERRect::TOP_LEFT].x_, 2.0f);
-    EXPECT_FLOAT_EQ(shape1.GetRRect().radius_[GERRect::TOP_RIGHT].x_, 4.0f);
-    EXPECT_FLOAT_EQ(shape1.GetRRect().radius_[GERRect::BOTTOM_RIGHT].x_, 6.0f);
-    EXPECT_FLOAT_EQ(shape1.GetRRect().radius_[GERRect::BOTTOM_LEFT].x_, 8.0f);
-    GTEST_LOG_(INFO) << "GESDFRRectShaderShapeTest CopyState_002 end";
-}
-
-/**
  * @tc.name: GetSDFRRectShaderShapeBuilder_001
  * @tc.desc: Verify GetSDFRRectShaderShapeBuilder returns valid builder
  * @tc.type: FUNC

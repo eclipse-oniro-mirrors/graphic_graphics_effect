@@ -218,48 +218,6 @@ HWTEST_F(GESDFTriangleShaderShapeTest, GetRadius_001, TestSize.Level1)
 }
 
 /**
- * @tc.name: CopyState_001
- * @tc.desc: Verify CopyState correctly copies parameters
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFTriangleShaderShapeTest, CopyState_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GESDFTriangleShaderShapeTest CopyState_001 start";
-    GESDFTriangleShapeParams param1;
-    param1.vertex0 = Vector2f(100.0f, 200.0f);
-    param1.vertex1 = Vector2f(200.0f, 100.0f);
-    param1.vertex2 = Vector2f(150.0f, 200.0f);
-    param1.radius = 50.0f;
-
-    GESDFTriangleShapeParams param2;
-    param2.vertex0 = Vector2f(50.0f, 100.0f);
-    param2.vertex1 = Vector2f(100.0f, 50.0f);
-    param2.vertex2 = Vector2f(75.0f, 100.0f);
-    param2.radius = 25.0f;
-
-    GESDFTriangleShaderShape shape1(param1);
-    GESDFTriangleShaderShape shape2(param2);
-
-    shape1.CopyState(shape2);
-
-    const auto& v0 = shape1.GetVertex0();
-    EXPECT_EQ(v0.x_, 50.0f);
-    EXPECT_EQ(v0.y_, 100.0f);
-
-    const auto& v1 = shape1.GetVertex1();
-    EXPECT_EQ(v1.x_, 100.0f);
-    EXPECT_EQ(v1.y_, 50.0f);
-
-    const auto& v2 = shape1.GetVertex2();
-    EXPECT_EQ(v2.x_, 75.0f);
-    EXPECT_EQ(v2.y_, 100.0f);
-
-    EXPECT_EQ(shape1.GetRadius(), 25.0f);
-
-    GTEST_LOG_(INFO) << "GESDFTriangleShaderShapeTest CopyState_001 end";
-}
-
-/**
  * @tc.name: GetSDFTriangleShaderShapeBuilder_001
  * @tc.desc: Verify GetSDFTriangleShaderShapeBuilder returns valid builder
  * @tc.type: FUNC
