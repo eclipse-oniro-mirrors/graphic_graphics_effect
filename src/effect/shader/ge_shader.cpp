@@ -109,7 +109,7 @@ void GEShader::OnDrawShader(Drawing::Canvas& canvas, const Drawing::Rect& rect)
     MakeDrawingShader(canvas, rect, -1.f); // not use progress
     auto shader = GetDrawingShader();
     if (!shader) {
-        GE_LOGE("GEShader::OnDrawShader: no shader generated, draw nothing");
+        GE_LOGD("GEShader::OnDrawShader: no shader generated, draw nothing");
         return;
     }
     if (TryDrawShaderWithPen(canvas, rect)) {
