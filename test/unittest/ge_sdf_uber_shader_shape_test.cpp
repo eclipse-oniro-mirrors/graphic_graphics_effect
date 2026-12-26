@@ -362,7 +362,7 @@ HWTEST_F(GESDFUberShaderShapeTest, AffineAndLeafRange_001, TestSize.Level1)
 
 /**
  * @tc.name: BaseUberShape_001
- * @tc.desc: Verify the base uber classification, transparent fallback and state copy
+ * @tc.desc: Verify the base uber classification and transparent fallback
  * @tc.type: FUNC
  */
 HWTEST_F(GESDFUberShaderShapeTest, BaseUberShape_001, TestSize.Level1)
@@ -383,31 +383,6 @@ HWTEST_F(GESDFUberShaderShapeTest, BaseUberShape_001, TestSize.Level1)
     EXPECT_EQ(nullShape.GenerateDrawingShader(RECT_SIDE, RECT_SIDE), nullptr);
     EXPECT_EQ(nullShape.GenerateDrawingShaderHasNormal(RECT_SIDE, RECT_SIDE), nullptr);
     EXPECT_FALSE(nullShape.HasType(GESDFShapeType::RRECT));
-
-    GESdfUberShaderShapeParams copyParams;
-    GESdfUberShaderShape copyShape(copyParams);
-    copyShape.CopyState(shape);
-    EXPECT_EQ(copyShape.GetRootShape(), shape.GetRootShape());
-}
-
-/**
- * @tc.name: CopyUberState_ThroughBaseDispatcher
- * @tc.desc: Verify GESDFShaderShape::CopyState dispatches the UBER branch
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFUberShaderShapeTest, CopyUberState_ThroughBaseDispatcher, TestSize.Level1)
-{
-    GESdfUberShaderShape src(MakeUberParams(
-        MakeRRect(RECT_SIDE, RECT_SIDE, SMALL_RADIUS), GESDFUberType::BASIC_SHAPE_UBER));
-    GESdfUberShaderShapeParams dstParams;
-    GESdfUberShaderShape dst(dstParams);
- 
-    GESDFShaderShape& baseDst = dst;
-    const GESDFShaderShape& baseSrc = src;
-    baseDst.CopyState(baseSrc);
- 
-    EXPECT_EQ(dst.GetRootShape(), src.GetRootShape());
-    EXPECT_EQ(dst.GetUberType(), src.GetUberType());
 }
 
 /**

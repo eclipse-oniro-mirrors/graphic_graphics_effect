@@ -157,36 +157,6 @@ HWTEST_F(GESDFPixelmapShaderShapeTest, GetImage_002, TestSize.Level1)
 }
 
 /**
- * @tc.name: CopyState_001
- * @tc.desc: Verify CopyState correctly copies parameters
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFPixelmapShaderShapeTest, CopyState_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GESDFPixelmapShaderShapeTest CopyState_001 start";
-    // Create first shape with test image
-    GESDFPixelmapShapeParams param1;
-    param1.image = std::make_shared<Drawing::Image>();
-
-    // Create second shape with different parameters
-    GESDFPixelmapShapeParams param2;
-    param2.image = nullptr;
-
-    GESDFPixelmapShaderShape shape1(param1);
-    GESDFPixelmapShaderShape shape2(param2);
-
-    // Verify initial state is different
-    EXPECT_NE(shape1.GetImage(), shape2.GetImage());
-
-    // Copy state and verify
-    shape1.CopyState(shape2);
-    EXPECT_EQ(shape1.GetImage(), shape2.GetImage());
-    EXPECT_EQ(shape1.GetImage(), nullptr);
-
-    GTEST_LOG_(INFO) << "GESDFPixelmapShaderShapeTest CopyState_001 end";
-}
-
-/**
  * @tc.name: GenerateSDFShaderEffect_001
  * @tc.desc: Verify GenerateSDFShaderEffect without builder
  * @tc.type: FUNC

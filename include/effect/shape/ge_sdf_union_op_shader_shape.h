@@ -63,11 +63,6 @@ public:
         return params_.op;
     }
 
-    void CopyState(const GESDFUnionOpShaderShape& shape)
-    {
-        params_ = shape.params_;
-    }
-
     bool HasType(const GESDFShapeType type) const override;
     bool GetInscribedRect(Rect& rect) override;
 private:

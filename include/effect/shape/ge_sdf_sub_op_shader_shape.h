@@ -42,11 +42,6 @@ public:
         return GESDFShapeType::SUB_OP;
     }
 
-    void CopyState(const GESDFSubOpShaderShape& shape)
-    {
-        params_ = shape.params_;
-    }
-
     bool HasType(const GESDFShapeType type) const override;
 
 protected:
@@ -73,11 +68,6 @@ public:
     GESDFShapeType GetSDFShapeType() const override
     {
         return GESDFShapeType::SMOOTH_SUB_OP;
-    }
-
-    void CopyState(const GESDFSmoothSubOpShaderShape& shape)
-    {
-        params_ = shape.params_;
     }
 
     bool HasType(const GESDFShapeType type) const override;

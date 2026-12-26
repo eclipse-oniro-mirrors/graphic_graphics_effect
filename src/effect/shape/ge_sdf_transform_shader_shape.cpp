@@ -146,7 +146,7 @@ std::shared_ptr<ShaderEffect> GESDFTransformShaderShape::GenerateShaderEffect(fl
         builder->SetUniform("transformMatrix", invertMatrix);
     } else {
         LOGE("GESDFTransformShaderShape::GenerateShaderEffect, invert matrix failed");
-        builder->SetUniform("transformMatrix", params_.matrix);
+        return nullptr;
     }
     builder->SetChild("shapeShader", shapeShader);
 

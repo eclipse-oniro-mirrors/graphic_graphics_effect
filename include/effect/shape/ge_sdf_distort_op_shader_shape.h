@@ -47,11 +47,6 @@ public:
         return params_.shape;
     }
 
-    void CopyState(const GESDFDistortOpShaderShape& shape)
-    {
-        params_ = shape.params_;
-    }
-
     bool HasType(const GESDFShapeType type) const override;
     virtual bool GetInscribedRect(Rect& rect) override;
 

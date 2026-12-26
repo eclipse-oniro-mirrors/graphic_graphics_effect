@@ -59,11 +59,6 @@ public:
         return params_.unionMode;
     }
 
-    void CopyState(const GESDFTransformShaderShape& shape)
-    {
-        params_ = shape.params_;
-    }
-
     bool HasType(const GESDFShapeType type) const override;
 private:
     std::shared_ptr<ShaderEffect> GenerateGravityPullDrawingShader(float width, float height) const;

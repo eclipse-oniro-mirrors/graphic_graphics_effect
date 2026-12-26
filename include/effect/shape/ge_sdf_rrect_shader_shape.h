@@ -47,11 +47,6 @@ public:
         return type == GESDFShapeType::RRECT;
     }
 
-    void CopyState(const GESDFRRectShaderShapeBase& shape)
-    {
-        params_ = shape.params_;
-    }
-
 protected:
     GESDFRRectShapeParams params_ {};
 };

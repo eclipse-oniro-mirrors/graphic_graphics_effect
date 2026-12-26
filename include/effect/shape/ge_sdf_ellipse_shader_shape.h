@@ -55,11 +55,6 @@ public:
         return params_.height;
     }
 
-    void CopyState(const GESDFEllipseShaderShape& shape)
-    {
-        params_ = shape.params_;
-    }
-
     bool HasType(const GESDFShapeType type) const override
     {
         return type == GESDFShapeType::ELLIPSE;

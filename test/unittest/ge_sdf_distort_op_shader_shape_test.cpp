@@ -225,40 +225,6 @@ HWTEST_F(GESDFDistortOpShaderShapeTest, GetSDFShape_001, TestSize.Level1)
 }
 
 /**
- * @tc.name: CopyState_001
- * @tc.desc: Verify CopyState correctly copies parameters
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFDistortOpShaderShapeTest, CopyState_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GESDFDistortOpShaderShapeTest CopyState_001 start";
-
-    GESDFDistortOpShapeParams param1;
-    param1.shape = CreateTestShape();
-    param1.LUCorner = Drawing::Point(0.0f, 0.0f);
-    param1.RUCorner = Drawing::Point(1.0f, 0.0f);
-    param1.RBCorner = Drawing::Point(1.0f, 1.0f);
-    param1.LBCorner = Drawing::Point(0.0f, 1.0f);
-    param1.barrelDistortion = Vector4f(0.1f, 0.1f, 0.1f, 0.1f);
-
-    GESDFDistortOpShapeParams param2;
-    param2.shape = nullptr;
-    param2.LUCorner = Drawing::Point(0.1f, 0.1f);
-    param2.RUCorner = Drawing::Point(0.9f, 0.1f);
-    param2.RBCorner = Drawing::Point(0.9f, 0.9f);
-    param2.LBCorner = Drawing::Point(0.1f, 0.9f);
-    param2.barrelDistortion = Vector4f(0.2f, 0.2f, 0.2f, 0.2f);
-
-    GESDFDistortOpShaderShape shape1(param1);
-    GESDFDistortOpShaderShape shape2(param2);
-
-    shape1.CopyState(shape2);
-    EXPECT_EQ(shape1.GetSDFShape(), nullptr);
-    EXPECT_EQ(shape1.params_.LUCorner, shape2.params_.LUCorner);
-    GTEST_LOG_(INFO) << "GESDFDistortOpShaderShapeTest CopyState_001 end";
-}
-
-/**
  * @tc.name: HasType_001
  * @tc.desc: Verify HasType returns true for DISTORT_OP type
  * @tc.type: FUNC

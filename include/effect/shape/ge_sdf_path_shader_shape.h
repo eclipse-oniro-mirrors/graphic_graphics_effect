@@ -68,11 +68,6 @@ public:
         return params_.offset;
     }
 
-    void CopyState(const GESDFPathShaderShape& shape)
-    {
-        params_ = shape.params_;
-    }
-
     bool HasType(const GESDFShapeType type) const override
     {
         return type == GESDFShapeType::PATH;

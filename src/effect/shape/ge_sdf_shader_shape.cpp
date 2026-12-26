@@ -16,12 +16,6 @@
 #include "ge_sdf_shader_shape.h"
 
 #include "draw/surface.h"
-#include "ge_sdf_pixelmap_shader_shape.h"
-#include "ge_sdf_rrect_shader_shape.h"
-#include "ge_sdf_sub_op_shader_shape.h"
-#include "ge_sdf_transform_shader_shape.h"
-#include "ge_sdf_uber_shader_shape.h"
-#include "ge_sdf_union_op_shader_shape.h"
 #include "ge_shader_diagnostics.h"
 #include "ge_log.h"
 
@@ -62,43 +56,6 @@ std::shared_ptr<ShaderEffect> GESDFShaderShape::GenerateDrawingShaderHasNormal(C
 {
     Preprocess(canvas, Rect(0.0, 0.0, width, height), true);
     return GenerateDrawingShaderHasNormal(width, height);
-}
-
-void GESDFShaderShape::CopyState(const GESDFShaderShape& shape)
-{
-    if (GetSDFShapeType() != shape.GetSDFShapeType()) {
-        LOGE("GESDFShaderShape::CopyState, forbid to copy state from different type shape!");
-        return;
-    }
-    if (GetSDFShapeType() == GESDFShapeType::RRECT) {
-        const auto* rectShape = static_cast<const GESDFRRectShaderShapeBase*>(&shape);
-        auto* thisRect = static_cast<GESDFRRectShaderShapeBase*>(this);
-        thisRect->CopyState(*rectShape);
-    } else if (GetSDFShapeType() == GESDFShapeType::UNION_OP) {
-        const auto* unionShape = static_cast<const GESDFUnionOpShaderShape*>(&shape);
-        auto* thisUnion = static_cast<GESDFUnionOpShaderShape*>(this);
-        thisUnion->CopyState(*unionShape);
-    } else if (GetSDFShapeType() == GESDFShapeType::SUB_OP) {
-        const auto* subOpShape = static_cast<const GESDFSubOpShaderShape*>(&shape);
-        auto* thisSubOp = static_cast<GESDFSubOpShaderShape*>(this);
-        thisSubOp->CopyState(*subOpShape);
-    } else if (GetSDFShapeType() == GESDFShapeType::SMOOTH_SUB_OP) {
-        const auto* smoothSubOpShape = static_cast<const GESDFSmoothSubOpShaderShape*>(&shape);
-        auto* thisSmoothSubOp = static_cast<GESDFSmoothSubOpShaderShape*>(this);
-        thisSmoothSubOp->CopyState(*smoothSubOpShape);
-    } else if (GetSDFShapeType() == GESDFShapeType::TRANSFORM) {
-        const auto* transformShape = static_cast<const GESDFTransformShaderShape*>(&shape);
-        auto* thisTransform = static_cast<GESDFTransformShaderShape*>(this);
-        thisTransform->CopyState(*transformShape);
-    } else if (GetSDFShapeType() == GESDFShapeType::PIXELMAP) {
-        const auto* pixelmapShape = static_cast<const GESDFPixelmapShaderShape*>(&shape);
-        auto* thisPixelmap = static_cast<GESDFPixelmapShaderShape*>(this);
-        thisPixelmap->CopyState(*pixelmapShape);
-    } else if (GetSDFShapeType() == GESDFShapeType::UBER) {
-        const auto* uberShape = static_cast<const GESdfUberShaderShape*>(&shape);
-        auto* thisUber = static_cast<GESdfUberShaderShape*>(this);
-        thisUber->CopyState(*uberShape);
-    }
 }
 
 bool GESDFShaderShape::TryGetCenterAndHalfSize(float& outX, float& outY, Vector2f& shapeHalfSize) const

@@ -227,39 +227,6 @@ HWTEST_F(GESDFTransformShaderShapeTest, GetMatrix_002, TestSize.Level1)
 }
 
 /**
- * @tc.name: CopyState_001
- * @tc.desc: Verify CopyState correctly copies parameters
- * @tc.type: FUNC
- */
-HWTEST_F(GESDFTransformShaderShapeTest, CopyState_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GESDFTransformShaderShapeTest CopyState_001 start";
-
-    // Create first shape
-    GESDFTransformShapeParams param1;
-    param1.shape = CreateTestShape();
-    Drawing::Matrix matrix1;
-    matrix1.Translate(10.0f, 20.0f);
-    param1.matrix = matrix1;
-
-    // Create second shape with different parameters
-    GESDFTransformShapeParams param2;
-    param2.shape = nullptr;
-    Drawing::Matrix matrix2;
-    matrix2.Scale(2.0f, 3.0f, 1.0f, 1.0f);
-    param2.matrix = matrix2;
-
-    GESDFTransformShaderShape shape1(param1);
-    GESDFTransformShaderShape shape2(param2);
-
-    // Copy state and verify
-    shape1.CopyState(shape2);
-    EXPECT_EQ(shape1.GetMatrix(), param2.matrix);
-
-    GTEST_LOG_(INFO) << "GESDFTransformShaderShapeTest CopyState_001 end";
-}
-
-/**
  * @tc.name: GetSDFTransformShaderShapeBuilder_001
  * @tc.desc: Verify GetSDFTransformShaderShapeBuilder returns valid builder
  * @tc.type: FUNC
@@ -360,7 +327,7 @@ HWTEST_F(GESDFTransformShaderShapeTest, MatrixBoundaryTest_001, TestSize.Level1)
     param.matrix = matrix;
     GESDFTransformShaderShape shape(param);
     auto shader = shape.GenerateDrawingShader(100.0f, 100.0f);
-    EXPECT_NE(shader, nullptr);
+    EXPECT_EQ(shader, nullptr);
     GTEST_LOG_(INFO) << "GESDFTransformShaderShapeTest MatrixBoundaryTest_001 end";
 }
 
@@ -375,13 +342,12 @@ HWTEST_F(GESDFTransformShaderShapeTest, MatrixBoundaryTest_002, TestSize.Level1)
     float infinity = std::numeric_limits<float>::infinity();
     GESDFTransformShapeParams param;
     param.shape = CreateTestShape();
-    // Create a translation matrix
     Drawing::Matrix matrix;
     matrix.Rotate(infinity, 0, 0); // degree, px, py
     param.matrix = matrix;
     GESDFTransformShaderShape shape(param);
     auto shader = shape.GenerateDrawingShader(100.0f, 100.0f);
-    EXPECT_NE(shader, nullptr);
+    EXPECT_EQ(shader, nullptr);
     GTEST_LOG_(INFO) << "GESDFTransformShaderShapeTest MatrixBoundaryTest_002 end";
 }
 
@@ -396,13 +362,12 @@ HWTEST_F(GESDFTransformShaderShapeTest, MatrixBoundaryTest_003, TestSize.Level1)
     float infinity = std::numeric_limits<float>::infinity();
     GESDFTransformShapeParams param;
     param.shape = CreateTestShape();
-    // Create a translation matrix
     Drawing::Matrix matrix;
     matrix.Scale(infinity, -infinity, 0, 0); // sx, sy, px, py
     param.matrix = matrix;
     GESDFTransformShaderShape shape(param);
     auto shader = shape.GenerateDrawingShader(100.0f, 100.0f);
-    EXPECT_NE(shader, nullptr);
+    EXPECT_EQ(shader, nullptr);
     GTEST_LOG_(INFO) << "GESDFTransformShaderShapeTest MatrixBoundaryTest_003 end";
 }
 
