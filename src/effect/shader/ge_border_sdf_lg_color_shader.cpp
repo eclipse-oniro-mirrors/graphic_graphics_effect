@@ -58,6 +58,10 @@ void GEBorderSDFLGColorShader::Preprocess(Drawing::Canvas& canvas, const Drawing
 void GEBorderSDFLGColorShader::MakeDrawingShader(Drawing::Canvas& canvas, const Drawing::Rect& rect, float progress)
 {
     // 1. Validate parameters
+    if (!params_.shape) {
+        GE_LOGE("GEBorderSDFLGColorShader::MakeDrawingShader shape is invalid.");
+        return;
+    }
     float positions[5] = {params_.position0, params_.position1, params_.position2, params_.position3,
         params_.position4};
     for (int i = 1; i < params_.colorNumber; i++) {
