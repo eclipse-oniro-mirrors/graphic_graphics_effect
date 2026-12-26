@@ -682,5 +682,34 @@ HWTEST_F(GEBorderSDFLGColorShaderTest, MakeDrawingShader_EmptyShape, TestSize.Le
     EXPECT_EQ(shader.GetDrawingShader(), nullptr);
 }
 
+/**
+ * @tc.name: MakeDrawingShader_NullShape
+ * @tc.desc: Test MakeDrawingShader with null shape returns null without crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(GEBorderSDFLGColorShaderTest, MakeDrawingShader_NullShape, TestSize.Level1)
+{
+    auto params = GetTestParams();
+    params.shape = nullptr;
+    auto shader = GEBorderSDFLGColorShader(params);
+    Drawing::Rect rect(0, 0, 100, 100);
+    shader.MakeDrawingShader(canvas_, rect, 0.5f);
+    EXPECT_EQ(shader.GetDrawingShader(), nullptr);
+}
+
+/**
+ * @tc.name: OnDrawShader_NullShape
+ * @tc.desc: Test OnDrawShader with null shape returns null without crash
+ * @tc.type: FUNC
+ */
+HWTEST_F(GEBorderSDFLGColorShaderTest, OnDrawShader_NullShape, TestSize.Level1)
+{
+    auto params = GetTestParams();
+    params.shape = nullptr;
+    auto shader = GEBorderSDFLGColorShader(params);
+    Drawing::Rect rect(0, 0, 100, 100);
+    shader.OnDrawShader(canvas_, rect);
+    EXPECT_EQ(shader.GetDrawingShader(), nullptr);
+}
 }  // namespace Rosen
 }  // namespace OHOS
