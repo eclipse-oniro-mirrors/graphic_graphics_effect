@@ -51,6 +51,11 @@ public:
         const std::shared_ptr<Drawing::Image>& sdfImage, const Drawing::ImageInfo& stickerInfo,
         float requiredRangePx = 64.0f);
 
+    static constexpr float STICKER_ALPHA_BINARIZE_THRESHOLD = 0.1f; // param for given by design.
+
+    GE_EXPORT static std::shared_ptr<Drawing::Image> MakeBinarizedStickerAlphaImage(Drawing::Canvas& canvas,
+        const std::shared_ptr<Drawing::Image>& sticker, float threshold = STICKER_ALPHA_BINARIZE_THRESHOLD);
+
     // Compose outline card shader for use by other sticker effects (e.g., halftone)
     GE_EXPORT static std::shared_ptr<Drawing::ShaderEffect> MakeOutlineCardShader(
         const std::shared_ptr<Drawing::Image>& srcImage, const std::shared_ptr<Drawing::Image>& decodedSdfImage,

@@ -144,7 +144,7 @@ half4 main(float2 fragCoord)
     finalColor += (specIntensity * spec * lightColor + lightColor * underlayColor.rgb * diffSpot * attenuation)
         * insideColor.a;
 
-    float3 dirLightDir = normalize(float3(-lightDir / abs(spotPos.z), 0.01));
+    float3 dirLightDir = normalize(float3(lightDir / abs(spotPos.z), 0.01));
     float diff = clamp(dot(nDir, dirLightDir), 0.0, 1.0);
     float dirEnvelope = smoothstep(DIR_LIGHT_START * sdfFalloff, DIR_LIGHT_END * sdfFalloff, centerDist);
     finalColor += lightColor * underlayColor.rgb * diff * dirIntensity * dirEnvelope;

@@ -41,6 +41,19 @@ constexpr int STICKER_SDF_SPREAD_DOUBLE = 2;
 // decode blur samples 4px (plus bilinear reach) past any decoded point
 constexpr float STICKER_SDF_RANGE_MARGIN_PX = 8.0f;
 
+// Binarize the sticker alpha before SDF generation
+constexpr char STICKER_ALPHA_BINARIZE_SHADER[] = R"(
+    uniform shader imageTex;
+    uniform float threshold;
+
+    half4 main(vec2 fragCoord)
+    {
+        float alpha = imageTex.eval(fragCoord).a;
+        float binarized = alpha > threshold ? 1.0 : 0.0;
+        return half4(0.0, 0.0, 0.0, binarized);
+    }
+)";
+
 // Decodes the 1/4-resolution encoded SDF back to the sticker's native resolution,
 // in native pixels.
 constexpr char STICKER_SDF_DECODE_SHADER[] = R"(
@@ -88,7 +101,10 @@ constexpr char STICKER_OUTLINE_CARD_SHADER[] = R"(
         float outlineAlpha = outlineWidth > 0.0 ?
             1.0 - smoothstep(outlineWidth - 2.0, outlineWidth + 2.0, distance) : 0.0;
         float coverage = imageColor.a;
-        float bandAlpha = outlineAlpha * (1.0 - coverage);
+        float binaryCoverage = step(1.0 / 255.0, coverage);
+        float insideFactor = 1.0 - smoothstep(-4.0, 0.0, distance);
+        float bandCoverage = bandInfluence > 0.0 ? mix(coverage, binaryCoverage, insideFactor) : coverage;
+        float bandAlpha = min(outlineAlpha * (1.0 - bandCoverage), 1.0 - coverage);
         vec3 resultPremul = imageColor.rgb * tint.rgb + bandColor4.rgb * bandAlpha;
         float resultAlpha = coverage + bandAlpha;
 
@@ -108,6 +124,7 @@ constexpr char STICKER_OUTLINE_CARD_SHADER[] = R"(
 thread_local std::shared_ptr<Drawing::RuntimeEffect> g_stickerSdfDecodeEffect = nullptr;
 thread_local std::shared_ptr<Drawing::RuntimeEffect> g_stickerOutlineCardEffect = nullptr;
 thread_local std::shared_ptr<Drawing::RuntimeEffect> g_compositeEffect = nullptr;
+thread_local std::shared_ptr<Drawing::RuntimeEffect> g_stickerAlphaBinarizeEffect = nullptr;
 
 std::shared_ptr<Drawing::RuntimeShaderBuilder> GetStickerSdfDecodeBuilder()
 {
@@ -165,6 +182,18 @@ std::shared_ptr<Drawing::RuntimeShaderBuilder> GetCompositeBuilder()
     }
     return std::make_shared<Drawing::RuntimeShaderBuilder>(g_compositeEffect);
 }
+
+std::shared_ptr<Drawing::RuntimeShaderBuilder> GetStickerAlphaBinarizeBuilder()
+{
+    if (!g_stickerAlphaBinarizeEffect) {
+        g_stickerAlphaBinarizeEffect = GECreateRuntimeEffectForShader(STICKER_ALPHA_BINARIZE_SHADER);
+    }
+    if (!g_stickerAlphaBinarizeEffect) {
+        GE_LOGE("GEStickerOutlineShader::g_stickerAlphaBinarizeBuilder effect is nullptr.");
+        return nullptr;
+    }
+    return std::make_shared<Drawing::RuntimeShaderBuilder>(g_stickerAlphaBinarizeEffect);
+}
 } // namespace
 
 uint32_t GEStickerOutlineShader::CalStickerHash(const std::shared_ptr<Drawing::Image>& sticker, int spreadFactor)
@@ -206,6 +235,33 @@ int GEStickerOutlineShader::CalSdfSpreadFactor(float requiredRangePx)
     return spread;
 }
 
+std::shared_ptr<Drawing::Image> GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(
+    Drawing::Canvas& canvas, const std::shared_ptr<Drawing::Image>& sticker, float threshold)
+{
+    if (sticker == nullptr || sticker->GetWidth() <= 0 || sticker->GetHeight() <= 0) {
+        GE_LOGE("GEStickerOutlineShader::MakeBinarizedStickerAlphaImage sticker is invalid.");
+        return nullptr;
+    }
+    auto builder = GetStickerAlphaBinarizeBuilder();
+    if (builder == nullptr) {
+        GE_LOGE("GEStickerOutlineShader::MakeBinarizedStickerAlphaImage builder is nullptr.");
+        return nullptr;
+    }
+    Drawing::Matrix matrix;
+    auto stickerShader = Drawing::ShaderEffect::CreateImageShader(*sticker, Drawing::TileMode::CLAMP,
+        Drawing::TileMode::CLAMP, Drawing::SamplingOptions(Drawing::FilterMode::NEAREST), matrix);
+    builder->SetChild("imageTex", stickerShader);
+    builder->SetUniform("threshold", threshold);
+    const Drawing::ImageInfo binarizedInfo(sticker->GetWidth(), sticker->GetHeight(),
+        Drawing::ColorType::COLORTYPE_RGBA_8888, Drawing::AlphaType::ALPHATYPE_PREMUL);
+    auto binarizedImage = builder->MakeImage(canvas.GetGPUContext().get(), nullptr, binarizedInfo, false);
+    if (binarizedImage == nullptr) {
+        GE_LOGE("GEStickerOutlineShader::MakeBinarizedStickerAlphaImage binarizedImage is nullptr.");
+        return nullptr;
+    }
+    return binarizedImage;
+}
+
 std::shared_ptr<Drawing::Image> GEStickerOutlineShader::MakeStickerSDFImage(
     Drawing::Canvas& canvas, const std::shared_ptr<Drawing::Image>& sticker, float requiredRangePx)
 {
@@ -218,6 +274,12 @@ std::shared_ptr<Drawing::Image> GEStickerOutlineShader::MakeStickerSDFImage(
         return nullptr;
     }
 
+    // Binarize the sticker alpha before SDF generation
+    auto binarizedSticker = MakeBinarizedStickerAlphaImage(canvas, sticker);
+    if (binarizedSticker == nullptr) {
+        GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage binarizedSticker is nullptr.");
+        return nullptr;
+    }
     // Downsample the sticker to 1/4 resolution to reduce SDF generation cost
     Drawing::GEMESABlurShaderFilterParams downsampleParams {};
     downsampleParams.radius = 1;
@@ -226,7 +288,7 @@ std::shared_ptr<Drawing::Image> GEStickerOutlineShader::MakeStickerSDFImage(
         0.0f, 0.0f, static_cast<float>(sticker->GetWidth()), static_cast<float>(sticker->GetHeight()));
     const Drawing::SamplingOptions linear(Drawing::FilterMode::LINEAR);
     auto downsampledSticker = downsampleFilter.DownSamplingForEdge(
-        canvas, sticker, stickerRect, linear, 1.0f / static_cast<float>(STICKER_SDF_DOWNSAMPLE));
+        canvas, binarizedSticker, stickerRect, linear, 1.0f / static_cast<float>(STICKER_SDF_DOWNSAMPLE));
     if (downsampledSticker == nullptr || downsampledSticker->GetWidth() <= 0 || downsampledSticker->GetHeight() <= 0) {
         GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage downsampledSticker is invalid.");
         return nullptr;
