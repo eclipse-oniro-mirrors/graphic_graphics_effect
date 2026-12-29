@@ -17,6 +17,7 @@
 
 #include "common/rs_vector2.h"
 #include "common/rs_vector4.h"
+#include "effect/runtime_effect.h"
 #include "ge_filter_type_info.h"
 #include "ge_shader.h"
 #include "ge_shader_filter_params.h"
@@ -76,6 +77,14 @@ protected:
     void Preprocess(Drawing::Canvas& canvas, const Drawing::Rect& rect) override;
 
 private:
+    static constexpr bool IsValidStickerSize(int width, int height)
+    {
+        return width > 0 && height > 0;
+    }
+
+    static std::shared_ptr<Drawing::Image> RenderBinarizedStickerAlpha(Drawing::Canvas& canvas,
+        const Drawing::Image& sticker, float threshold, const std::shared_ptr<Drawing::RuntimeEffect>& effect);
+
     Drawing::GEStickerOutlineShaderParams params_;
     std::shared_ptr<Drawing::Image> decodedSdfImage_ = nullptr;
 };

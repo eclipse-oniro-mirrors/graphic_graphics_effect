@@ -182,18 +182,6 @@ std::shared_ptr<Drawing::RuntimeShaderBuilder> GetCompositeBuilder()
     }
     return std::make_shared<Drawing::RuntimeShaderBuilder>(g_compositeEffect);
 }
-
-std::shared_ptr<Drawing::RuntimeShaderBuilder> GetStickerAlphaBinarizeBuilder()
-{
-    if (!g_stickerAlphaBinarizeEffect) {
-        g_stickerAlphaBinarizeEffect = GECreateRuntimeEffectForShader(STICKER_ALPHA_BINARIZE_SHADER);
-    }
-    if (!g_stickerAlphaBinarizeEffect) {
-        GE_LOGE("GEStickerOutlineShader::g_stickerAlphaBinarizeBuilder effect is nullptr.");
-        return nullptr;
-    }
-    return std::make_shared<Drawing::RuntimeShaderBuilder>(g_stickerAlphaBinarizeEffect);
-}
 } // namespace
 
 uint32_t GEStickerOutlineShader::CalStickerHash(const std::shared_ptr<Drawing::Image>& sticker, int spreadFactor)
@@ -238,23 +226,32 @@ int GEStickerOutlineShader::CalSdfSpreadFactor(float requiredRangePx)
 std::shared_ptr<Drawing::Image> GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(
     Drawing::Canvas& canvas, const std::shared_ptr<Drawing::Image>& sticker, float threshold)
 {
-    if (sticker == nullptr || sticker->GetWidth() <= 0 || sticker->GetHeight() <= 0) {
+    if (sticker == nullptr || !IsValidStickerSize(sticker->GetWidth(), sticker->GetHeight())) {
         GE_LOGE("GEStickerOutlineShader::MakeBinarizedStickerAlphaImage sticker is invalid.");
         return nullptr;
     }
-    auto builder = GetStickerAlphaBinarizeBuilder();
-    if (builder == nullptr) {
-        GE_LOGE("GEStickerOutlineShader::MakeBinarizedStickerAlphaImage builder is nullptr.");
+    if (!g_stickerAlphaBinarizeEffect) {
+        g_stickerAlphaBinarizeEffect = GECreateRuntimeEffectForShader(STICKER_ALPHA_BINARIZE_SHADER);
+    }
+    return RenderBinarizedStickerAlpha(canvas, *sticker, threshold, g_stickerAlphaBinarizeEffect);
+}
+
+std::shared_ptr<Drawing::Image> GEStickerOutlineShader::RenderBinarizedStickerAlpha(Drawing::Canvas& canvas,
+    const Drawing::Image& sticker, float threshold, const std::shared_ptr<Drawing::RuntimeEffect>& effect)
+{
+    if (!effect) {
+        GE_LOGE("GEStickerOutlineShader::RenderBinarizedStickerAlpha effect is nullptr.");
         return nullptr;
     }
+    Drawing::RuntimeShaderBuilder builder(effect);
     Drawing::Matrix matrix;
-    auto stickerShader = Drawing::ShaderEffect::CreateImageShader(*sticker, Drawing::TileMode::CLAMP,
+    auto stickerShader = Drawing::ShaderEffect::CreateImageShader(sticker, Drawing::TileMode::CLAMP,
         Drawing::TileMode::CLAMP, Drawing::SamplingOptions(Drawing::FilterMode::NEAREST), matrix);
-    builder->SetChild("imageTex", stickerShader);
-    builder->SetUniform("threshold", threshold);
-    const Drawing::ImageInfo binarizedInfo(sticker->GetWidth(), sticker->GetHeight(),
+    builder.SetChild("imageTex", stickerShader);
+    builder.SetUniform("threshold", threshold);
+    const Drawing::ImageInfo binarizedInfo(sticker.GetWidth(), sticker.GetHeight(),
         Drawing::ColorType::COLORTYPE_RGBA_8888, Drawing::AlphaType::ALPHATYPE_PREMUL);
-    auto binarizedImage = builder->MakeImage(canvas.GetGPUContext().get(), nullptr, binarizedInfo, false);
+    auto binarizedImage = builder.MakeImage(canvas.GetGPUContext().get(), nullptr, binarizedInfo, false);
     if (binarizedImage == nullptr) {
         GE_LOGE("GEStickerOutlineShader::MakeBinarizedStickerAlphaImage binarizedImage is nullptr.");
         return nullptr;
@@ -269,7 +266,7 @@ std::shared_ptr<Drawing::Image> GEStickerOutlineShader::MakeStickerSDFImage(
         GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage sticker is nullptr.");
         return nullptr;
     }
-    if (sticker->GetWidth() <= 0 || sticker->GetHeight() <= 0) {
+    if (!IsValidStickerSize(sticker->GetWidth(), sticker->GetHeight())) {
         GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage sticker size is invalid.");
         return nullptr;
     }

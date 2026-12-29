@@ -77,11 +77,12 @@ std::shared_ptr<Drawing::Image> GEStickerOutlineShaderTest::CreateAlphaBandImage
     if (pixels == nullptr) {
         return nullptr;
     }
-    static constexpr uint8_t bandAlphas[] = { 0, 13, 255 };
-    const int bandWidth = std::max(width / 3, 1);
+    static constexpr uint8_t bandAlphas[] = { 0, 13, 25, 26, 255 };
+    constexpr int bandCount = sizeof(bandAlphas) / sizeof(bandAlphas[0]);
+    const int bandWidth = std::max(width / bandCount, 1);
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
-            const int band = std::min(x / bandWidth, 2);
+            const int band = std::min(x / bandWidth, bandCount - 1);
             pixels[(static_cast<size_t>(y) * width + x) * 4 + 3] = bandAlphas[band];
         }
     }
@@ -328,7 +329,11 @@ HWTEST_F(GEStickerOutlineShaderTest, MakeOutlineCardShaderZeroSizeImage, TestSiz
 HWTEST_F(GEStickerOutlineShaderTest, MakeBinarizedStickerAlphaImageNullSticker, TestSize.Level1)
 {
     Drawing::Canvas canvas;
-    EXPECT_EQ(GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(canvas, nullptr), nullptr);
+    auto defaultMask = GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(canvas, nullptr);
+    EXPECT_EQ(defaultMask, nullptr);
+    constexpr float customThreshold = 0.5f;
+    auto customMask = GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(canvas, nullptr, customThreshold);
+    EXPECT_EQ(customMask, nullptr);
 }
 
 /**
@@ -339,16 +344,28 @@ HWTEST_F(GEStickerOutlineShaderTest, MakeBinarizedStickerAlphaImageNullSticker, 
 HWTEST_F(GEStickerOutlineShaderTest, MakeBinarizedStickerAlphaImageZeroSizeSticker, TestSize.Level1)
 {
     Drawing::Canvas canvas;
-    auto zeroWidth = CreateImage(0, smallImageSize);
-    auto zeroHeight = CreateImage(smallImageSize, 0);
-    auto zeroBoth = CreateImage(0, 0);
-    ASSERT_NE(zeroWidth, nullptr);
-    ASSERT_NE(zeroHeight, nullptr);
-    ASSERT_NE(zeroBoth, nullptr);
+    // DDGR rejects zero-sized bitmaps before MakeImage can construct an image.
+    auto emptySticker = std::make_shared<Drawing::Image>();
+    ASSERT_EQ(emptySticker->GetWidth(), 0);
+    ASSERT_EQ(emptySticker->GetHeight(), 0);
+    EXPECT_EQ(GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(canvas, emptySticker), nullptr);
+    EXPECT_FALSE(GEStickerOutlineShader::IsValidStickerSize(0, smallImageSize));
+    EXPECT_FALSE(GEStickerOutlineShader::IsValidStickerSize(smallImageSize, 0));
+    EXPECT_TRUE(GEStickerOutlineShader::IsValidStickerSize(1, 1));
+}
 
-    EXPECT_EQ(GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(canvas, zeroWidth), nullptr);
-    EXPECT_EQ(GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(canvas, zeroHeight), nullptr);
-    EXPECT_EQ(GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(canvas, zeroBoth), nullptr);
+/**
+ * @tc.name: RenderBinarizedStickerAlphaNullEffect
+ * @tc.desc: Reject a failed runtime effect before constructing the shader builder
+ * @tc.type: FUNC
+ */
+HWTEST_F(GEStickerOutlineShaderTest, RenderBinarizedStickerAlphaNullEffect, TestSize.Level1)
+{
+    Drawing::Canvas canvas;
+    ASSERT_NE(image50x50_, nullptr);
+    constexpr float threshold = GEStickerOutlineShader::STICKER_ALPHA_BINARIZE_THRESHOLD;
+    auto mask = GEStickerOutlineShader::RenderBinarizedStickerAlpha(canvas, *image50x50_, threshold, nullptr);
+    EXPECT_EQ(mask, nullptr);
 }
 
 /**
@@ -360,8 +377,9 @@ HWTEST_F(GEStickerOutlineShaderTest, MakeBinarizedStickerAlphaImageWithoutGPUCon
 {
     Drawing::Canvas canvas;
     ASSERT_EQ(canvas.GetGPUContext(), nullptr);
-
-    EXPECT_EQ(GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(canvas, image50x50_), nullptr);
+    ASSERT_NE(image50x50_, nullptr);
+    auto mask = GEStickerOutlineShader::MakeBinarizedStickerAlphaImage(canvas, image50x50_);
+    EXPECT_EQ(mask, nullptr);
 }
 
 /**
@@ -393,12 +411,12 @@ HWTEST_F(GEStickerOutlineShaderTest, MakeBinarizedStickerAlphaImageBinarizesAlph
 
     constexpr int32_t midY = size / 2;
     auto alphaAt = [&pixels, size, midY](int32_t x) { return pixels[(static_cast<size_t>(midY) * size + x) * 4 + 3]; };
-    constexpr int32_t transparentX = 5;
-    constexpr int32_t faintX = 15;
-    constexpr int32_t opaqueX = 25;
-    EXPECT_EQ(alphaAt(transparentX), 0);
-    EXPECT_EQ(alphaAt(faintX), 0);
-    EXPECT_EQ(alphaAt(opaqueX), 255);
+    // Sample the center of each six-pixel band, including both sides of the 0.1 threshold.
+    EXPECT_EQ(alphaAt(3), 0);
+    EXPECT_EQ(alphaAt(9), 0);
+    EXPECT_EQ(alphaAt(15), 0);   // 25 / 255
+    EXPECT_EQ(alphaAt(21), 255); // 26 / 255
+    EXPECT_EQ(alphaAt(27), 255);
     for (size_t i = 3; i < pixels.size(); i += 4) {
         EXPECT_TRUE(pixels[i] == 0 || pixels[i] == 255);
     }
@@ -411,7 +429,12 @@ HWTEST_F(GEStickerOutlineShaderTest, MakeBinarizedStickerAlphaImageBinarizesAlph
  */
 HWTEST_F(GEStickerOutlineShaderTest, StickerAlphaBinarizeThresholdDefault, TestSize.Level1)
 {
-    EXPECT_FLOAT_EQ(GEStickerOutlineShader::STICKER_ALPHA_BINARIZE_THRESHOLD, 0.1f);
+    constexpr float threshold = GEStickerOutlineShader::STICKER_ALPHA_BINARIZE_THRESHOLD;
+    constexpr float lastTransparentAlpha = 25.0f / 255.0f;
+    constexpr float firstOpaqueAlpha = 26.0f / 255.0f;
+    EXPECT_FLOAT_EQ(threshold, 0.1f);
+    EXPECT_LT(lastTransparentAlpha, threshold);
+    EXPECT_GT(firstOpaqueAlpha, threshold);
 }
 
 /**
@@ -422,7 +445,11 @@ HWTEST_F(GEStickerOutlineShaderTest, StickerAlphaBinarizeThresholdDefault, TestS
 HWTEST_F(GEStickerOutlineShaderTest, MakeStickerSDFImageNullSticker, TestSize.Level1)
 {
     Drawing::Canvas canvas;
-    EXPECT_EQ(GEStickerOutlineShader::MakeStickerSDFImage(canvas, nullptr, 16.0f), nullptr);
+    auto defaultSdf = GEStickerOutlineShader::MakeStickerSDFImage(canvas, nullptr);
+    EXPECT_EQ(defaultSdf, nullptr);
+    constexpr float requiredRangePx = 16.0f;
+    auto customSdf = GEStickerOutlineShader::MakeStickerSDFImage(canvas, nullptr, requiredRangePx);
+    EXPECT_EQ(customSdf, nullptr);
 }
 
 /**
@@ -435,7 +462,9 @@ HWTEST_F(GEStickerOutlineShaderTest, MakeStickerSDFImageWithoutGPUContext, TestS
     Drawing::Canvas canvas;
     ASSERT_EQ(canvas.GetGPUContext(), nullptr);
 
-    EXPECT_EQ(GEStickerOutlineShader::MakeStickerSDFImage(canvas, image50x50_, 16.0f), nullptr);
+    ASSERT_NE(image50x50_, nullptr);
+    auto sdf = GEStickerOutlineShader::MakeStickerSDFImage(canvas, image50x50_, 16.0f);
+    EXPECT_EQ(sdf, nullptr);
 }
 
 /**
