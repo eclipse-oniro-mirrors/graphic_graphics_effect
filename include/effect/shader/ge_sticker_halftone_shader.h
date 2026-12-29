@@ -17,6 +17,7 @@
 
 #include "ge_filter_type_info.h"
 #include "ge_shader.h"
+#include "image/image.h"
 
 namespace OHOS {
 namespace Rosen {
@@ -40,6 +41,7 @@ protected:
 
 private:
     Drawing::GEStickerHalftoneShaderParams params_;
+    std::shared_ptr<Drawing::Image> decodedSdfImage_ = nullptr;
 };
 } // namespace Rosen
 } // namespace OHOS

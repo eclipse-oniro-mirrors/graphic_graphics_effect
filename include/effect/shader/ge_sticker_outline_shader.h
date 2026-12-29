@@ -40,6 +40,7 @@ public:
     void MakeDrawingShader(const Drawing::Rect& rect, float progress) override;
 
     // Static helpers for sticker SDF generation, reusable by other sticker effects
+    GE_EXPORT static float CalSdfRequiredRange(float effectRangePx);
     GE_EXPORT static int CalSdfSpreadFactor(float requiredRangePx);
     GE_EXPORT static uint32_t CalStickerHash(const std::shared_ptr<Drawing::Image>& sticker, int spreadFactor);
 
@@ -71,6 +72,7 @@ protected:
 
 private:
     Drawing::GEStickerOutlineShaderParams params_;
+    std::shared_ptr<Drawing::Image> decodedSdfImage_ = nullptr;
 };
 
 } // namespace Rosen

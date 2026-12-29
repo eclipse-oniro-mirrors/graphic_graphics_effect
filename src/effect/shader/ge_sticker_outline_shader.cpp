@@ -23,7 +23,6 @@
 #include "effect/filter/ge_sdf_from_image_filter.h"
 #include "effect/runtime_effect.h"
 #include "effect/runtime_shader_builder.h"
-#include "ge_cache_helper.h"
 #include "ge_log.h"
 #include "ge_shader_diagnostics.h"
 
@@ -37,6 +36,10 @@ constexpr int STICKER_SDF_DOWNSAMPLE = 4;
 constexpr int STICKER_SDF_MAX_SPREAD_FACTOR = 1024;
 // JFA spread factor doubles each iteration
 constexpr int STICKER_SDF_SPREAD_DOUBLE = 2;
+// The decoded SDF saturates at spreadFactor * STICKER_SDF_DOWNSAMPLE, so the decodable range must stay beyond
+// the range an effect samples: the card shader's outline smoothstep reaches 2px past the outline width, and the
+// decode blur samples 4px (plus bilinear reach) past any decoded point
+constexpr float STICKER_SDF_RANGE_MARGIN_PX = 8.0f;
 
 // Decodes the 1/4-resolution encoded SDF back to the sticker's native resolution,
 // in native pixels.
@@ -102,13 +105,6 @@ constexpr char STICKER_OUTLINE_CARD_SHADER[] = R"(
     }
 )";
 
-struct StickerOutlineCache {
-    uint32_t hash = 0;
-    std::shared_ptr<Drawing::Image> decodedSdfImage = nullptr;
-};
-auto PackStickerOutlineCacheFunc = GECacheHelper::PackCacheAny<StickerOutlineCache>;
-auto UnpackStickerOutlineCacheOrDefaultFunc = GECacheHelper::UnpackCacheAnyOrDefault<StickerOutlineCache>;
-
 thread_local std::shared_ptr<Drawing::RuntimeEffect> g_stickerSdfDecodeEffect = nullptr;
 thread_local std::shared_ptr<Drawing::RuntimeEffect> g_stickerOutlineCardEffect = nullptr;
 thread_local std::shared_ptr<Drawing::RuntimeEffect> g_compositeEffect = nullptr;
@@ -135,6 +131,14 @@ std::shared_ptr<Drawing::RuntimeShaderBuilder> GetStickerOutlineCardBuilder()
         return nullptr;
     }
     return std::make_shared<Drawing::RuntimeShaderBuilder>(g_stickerOutlineCardEffect);
+}
+
+std::shared_ptr<Drawing::ShaderEffect> MakeScaledImageShader(const Drawing::Image& image, float scaleX, float scaleY)
+{
+    Drawing::Matrix matrix;
+    matrix.SetScale(scaleX, scaleY);
+    return Drawing::ShaderEffect::CreateImageShader(image, Drawing::TileMode::CLAMP, Drawing::TileMode::CLAMP,
+        Drawing::SamplingOptions(Drawing::FilterMode::LINEAR), matrix);
 }
 
 constexpr char COMPOSITE_SHADER[] = R"(
@@ -186,6 +190,11 @@ uint32_t GEStickerOutlineShader::CalStickerHash(const std::shared_ptr<Drawing::I
 GEStickerOutlineShader::GEStickerOutlineShader(const Drawing::GEStickerOutlineShaderParams& params)
     : params_(params) {}
 
+float GEStickerOutlineShader::CalSdfRequiredRange(float effectRangePx)
+{
+    return effectRangePx + STICKER_SDF_RANGE_MARGIN_PX;
+}
+
 int GEStickerOutlineShader::CalSdfSpreadFactor(float requiredRangePx)
 {
     const float quarterResRange = std::max(requiredRangePx, 0.0f) / static_cast<float>(STICKER_SDF_DOWNSAMPLE);
@@ -204,6 +213,10 @@ std::shared_ptr<Drawing::Image> GEStickerOutlineShader::MakeStickerSDFImage(
         GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage sticker is nullptr.");
         return nullptr;
     }
+    if (sticker->GetWidth() <= 0 || sticker->GetHeight() <= 0) {
+        GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage sticker size is invalid.");
+        return nullptr;
+    }
 
     // Downsample the sticker to 1/4 resolution to reduce SDF generation cost
     Drawing::GEMESABlurShaderFilterParams downsampleParams {};
@@ -214,8 +227,8 @@ std::shared_ptr<Drawing::Image> GEStickerOutlineShader::MakeStickerSDFImage(
     const Drawing::SamplingOptions linear(Drawing::FilterMode::LINEAR);
     auto downsampledSticker = downsampleFilter.DownSamplingForEdge(
         canvas, sticker, stickerRect, linear, 1.0f / static_cast<float>(STICKER_SDF_DOWNSAMPLE));
-    if (downsampledSticker == nullptr) {
-        GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage downsampledSticker is nullptr.");
+    if (downsampledSticker == nullptr || downsampledSticker->GetWidth() <= 0 || downsampledSticker->GetHeight() <= 0) {
+        GE_LOGE("GEStickerOutlineShader::MakeStickerSDFImage downsampledSticker is invalid.");
         return nullptr;
     }
 
@@ -303,7 +316,8 @@ std::shared_ptr<Drawing::ShaderEffect> GEStickerOutlineShader::MakeOutlineCardSh
     float shadowRadius, float shadowDistance, const std::shared_ptr<Drawing::ShaderEffect>& bandColorShader,
     float bandInfluence)
 {
-    if (srcImage == nullptr || decodedSdfImage == nullptr || !rect.IsValid()) {
+    if (srcImage == nullptr || srcImage->GetWidth() <= 0 || srcImage->GetHeight() <= 0 || decodedSdfImage == nullptr ||
+        decodedSdfImage->GetWidth() <= 0 || decodedSdfImage->GetHeight() <= 0 || !rect.IsValid()) {
         GE_LOGE("GEStickerOutlineShader::MakeOutlineCardShader input is invalid.");
         return nullptr;
     }
@@ -322,20 +336,14 @@ std::shared_ptr<Drawing::ShaderEffect> GEStickerOutlineShader::MakeOutlineCardSh
     const float scaleX = width / static_cast<float>(srcImage->GetWidth());
     const float scaleY = height / static_cast<float>(srcImage->GetHeight());
 
-    Drawing::Matrix srcMatrix;
-    srcMatrix.SetScale(scaleX, scaleY);
-    auto srcImageShader = Drawing::ShaderEffect::CreateImageShader(*srcImage, Drawing::TileMode::CLAMP,
-        Drawing::TileMode::CLAMP, Drawing::SamplingOptions(Drawing::FilterMode::LINEAR), srcMatrix);
+    auto srcImageShader = MakeScaledImageShader(*srcImage, scaleX, scaleY);
     if (srcImageShader == nullptr) {
         GE_LOGE("GEStickerOutlineShader::MakeOutlineCardShader srcImageShader is nullptr.");
         return nullptr;
     }
 
-    Drawing::Matrix maskMatrix;
-    maskMatrix.SetScale(width / static_cast<float>(decodedSdfImage->GetWidth()),
+    auto maskShader = MakeScaledImageShader(*decodedSdfImage, width / static_cast<float>(decodedSdfImage->GetWidth()),
         height / static_cast<float>(decodedSdfImage->GetHeight()));
-    auto maskShader = Drawing::ShaderEffect::CreateImageShader(*decodedSdfImage, Drawing::TileMode::CLAMP,
-        Drawing::TileMode::CLAMP, Drawing::SamplingOptions(Drawing::FilterMode::LINEAR), maskMatrix);
     if (maskShader == nullptr) {
         GE_LOGE("GEStickerOutlineShader::MakeOutlineCardShader maskShader is nullptr.");
         return nullptr;
@@ -370,39 +378,18 @@ void GEStickerOutlineShader::Preprocess(Drawing::Canvas& canvas, const Drawing::
         return;
     }
 
-    const float requiredRange = std::max(params_.outlinePx_, params_.elevationShadowRadius_);
-    const int spreadFactor = CalSdfSpreadFactor(requiredRange);
-    const bool hasExternalCache = cacheAnyPtr_ != nullptr;
-
-    if (hasExternalCache) {
-        const uint32_t inputHash = CalStickerHash(params_.sticker_, spreadFactor);
-        const StickerOutlineCache emptyCache {};
-        auto cache = UnpackStickerOutlineCacheOrDefaultFunc(cacheAnyPtr_, emptyCache);
-        if (cache.hash == inputHash && cache.decodedSdfImage != nullptr) {
-            return;
-        }
-    }
-
+    const float requiredRange = CalSdfRequiredRange(std::max(params_.outlinePx_, params_.elevationShadowRadius_));
+    decodedSdfImage_ = nullptr;
     auto sdfImage = MakeStickerSDFImage(canvas, params_.sticker_, requiredRange);
     if (sdfImage == nullptr) {
         GE_LOGE("GEStickerOutlineShader::Preprocess make SDF image failed");
-        cacheAnyPtr_ = nullptr;
         return;
     }
-    auto decodedSdfImage = MakeDecodedStickerSDFImage(canvas, sdfImage,
-        params_.sticker_->GetImageInfo(), requiredRange);
-    if (decodedSdfImage == nullptr) {
+    decodedSdfImage_ = MakeDecodedStickerSDFImage(canvas, sdfImage, params_.sticker_->GetImageInfo(), requiredRange);
+    if (decodedSdfImage_ == nullptr) {
         GE_LOGE("GEStickerOutlineShader::Preprocess make decoded SDF image failed");
-        cacheAnyPtr_ = nullptr;
         return;
     }
-
-    uint32_t inputHash = 0;
-    if (hasExternalCache) {
-        inputHash = CalStickerHash(params_.sticker_, spreadFactor);
-    }
-    StickerOutlineCache cacheData { inputHash, decodedSdfImage };
-    cacheAnyPtr_ = PackStickerOutlineCacheFunc(std::move(cacheData));
 }
 
 void GEStickerOutlineShader::MakeDrawingShader(const Drawing::Rect& rect, float progress)
@@ -413,14 +400,12 @@ void GEStickerOutlineShader::MakeDrawingShader(const Drawing::Rect& rect, float 
         return;
     }
 
-    const StickerOutlineCache emptyCache {};
-    auto decodedSdfImage = UnpackStickerOutlineCacheOrDefaultFunc(cacheAnyPtr_, emptyCache).decodedSdfImage;
-    if (decodedSdfImage == nullptr) {
+    if (decodedSdfImage_ == nullptr) {
         GE_LOGE("GEStickerOutlineShader::MakeDrawingShader decodedSdfImage is nullptr.");
         return;
     }
 
-    drShader_ = MakeOutlineCardShader(params_.sticker_, decodedSdfImage, rect,
+    drShader_ = MakeOutlineCardShader(params_.sticker_, decodedSdfImage_, rect,
         params_.outlinePx_, params_.lightDir_, params_.elevationShadowColor_,
         params_.elevationShadowRadius_, params_.shadowDistance_);
 }

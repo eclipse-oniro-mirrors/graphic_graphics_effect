@@ -18,7 +18,6 @@
 #include "ge_sticker_halftone_shader.h"
 #include "ge_sticker_outline_shader.h"
 #include "ge_shader_diagnostics.h"
-#include "ge_cache_helper.h"
 #include "effect/runtime_shader_builder.h"
 #include "utils/matrix.h"
 
@@ -85,13 +84,6 @@ constexpr char STICKER_HALFTONE_SHADER[] = R"__SKSL__(
 
 thread_local std::shared_ptr<Drawing::RuntimeEffect> g_stickerHalftoneEffect = nullptr;
 
-struct StickerHalftoneCache {
-    uint32_t hash = 0;
-    std::shared_ptr<Drawing::Image> decodedSdfImage = nullptr;
-};
-
-auto PackStickerHalftoneCacheFunc = GECacheHelper::PackCacheAny<StickerHalftoneCache>;
-auto UnpackStickerHalftoneCacheOrDefaultFunc = GECacheHelper::UnpackCacheAnyOrDefault<StickerHalftoneCache>;
 std::shared_ptr<Drawing::Image> MakeHalftoneImage(Drawing::Canvas& canvas,
     const std::shared_ptr<Drawing::Image>& sticker, const Drawing::GEStickerHalftoneShaderParams& params)
 {
@@ -135,40 +127,21 @@ void GEStickerHalftoneShader::Preprocess(Drawing::Canvas& canvas, const Drawing:
         return;
     }
 
-    const float requiredRange = std::max(params_.outlinePx_, params_.elevationShadowRadius_);
-    const int spreadFactor = GEStickerOutlineShader::CalSdfSpreadFactor(requiredRange);
-    const bool hasExternalCache = cacheAnyPtr_ != nullptr;
-
-    if (hasExternalCache) {
-        const uint32_t inputHash = GEStickerOutlineShader::CalStickerHash(params_.sticker_, spreadFactor);
-        const StickerHalftoneCache emptyCache{};
-        const auto& cache = UnpackStickerHalftoneCacheOrDefaultFunc(cacheAnyPtr_, emptyCache);
-        if (cache.hash == inputHash && cache.decodedSdfImage != nullptr) {
-            return;
-        }
-    }
-
+    const float requiredRange =
+        GEStickerOutlineShader::CalSdfRequiredRange(std::max(params_.outlinePx_, params_.elevationShadowRadius_));
+    decodedSdfImage_ = nullptr;
     auto sdfImage = GEStickerOutlineShader::MakeStickerSDFImage(canvas, params_.sticker_, requiredRange);
     if (!sdfImage) {
         GE_LOGE("GEStickerHalftoneShader::Preprocess sdfImage is nullptr.");
-        cacheAnyPtr_ = nullptr;
         return;
     }
 
-    auto decodedSdfImage = GEStickerOutlineShader::MakeDecodedStickerSDFImage(canvas, sdfImage,
+    decodedSdfImage_ = GEStickerOutlineShader::MakeDecodedStickerSDFImage(canvas, sdfImage,
         params_.sticker_->GetImageInfo(), requiredRange);
-    if (!decodedSdfImage) {
+    if (!decodedSdfImage_) {
         GE_LOGE("GEStickerHalftoneShader::Preprocess decodedSdfImage is nullptr.");
-        cacheAnyPtr_ = nullptr;
         return;
     }
-
-    uint32_t inputHash = 0;
-    if (hasExternalCache) {
-        inputHash = GEStickerOutlineShader::CalStickerHash(params_.sticker_, spreadFactor);
-    }
-    StickerHalftoneCache cacheData{inputHash, decodedSdfImage};
-    cacheAnyPtr_ = PackStickerHalftoneCacheFunc(std::move(cacheData));
 }
 
 void GEStickerHalftoneShader::MakeDrawingShader(Drawing::Canvas& canvas, const Drawing::Rect& rect, float progress)
@@ -179,9 +152,7 @@ void GEStickerHalftoneShader::MakeDrawingShader(Drawing::Canvas& canvas, const D
         return;
     }
 
-    const StickerHalftoneCache emptyCache{};
-    auto decodedSdfImage = UnpackStickerHalftoneCacheOrDefaultFunc(cacheAnyPtr_, emptyCache).decodedSdfImage;
-    if (decodedSdfImage == nullptr) {
+    if (decodedSdfImage_ == nullptr) {
         GE_LOGE("GEStickerHalftoneShader::MakeDrawingShader decodedSdfImage is nullptr.");
         return;
     }
@@ -192,7 +163,7 @@ void GEStickerHalftoneShader::MakeDrawingShader(Drawing::Canvas& canvas, const D
         return;
     }
 
-    drShader_ = GEStickerOutlineShader::MakeOutlineCardShader(halftoneImage, decodedSdfImage, rect,
+    drShader_ = GEStickerOutlineShader::MakeOutlineCardShader(halftoneImage, decodedSdfImage_, rect,
         params_.outlinePx_, params_.lightDir_, params_.elevationShadowColor_,
         params_.elevationShadowRadius_, params_.shadowDistance_);
 }

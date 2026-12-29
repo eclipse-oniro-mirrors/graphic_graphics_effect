@@ -24,7 +24,6 @@
 #include "ge_cache_helper.h"
 #include "ge_log.h"
 #include "ge_shader_diagnostics.h"
-#include "ge_sticker_sdf_cache.h"
 #include "ge_trace.h"
 
 namespace OHOS {
@@ -176,6 +175,10 @@ half4 main(float2 fragCoord)
 float CalOutputPxPerStickerPx(
     const std::shared_ptr<Drawing::Image>& image, const std::shared_ptr<Drawing::Image>& sticker)
 {
+    if (image == nullptr || image->GetWidth() <= 0 || image->GetHeight() <= 0 || sticker == nullptr ||
+        sticker->GetWidth() <= 0 || sticker->GetHeight() <= 0) {
+        return 0.0f;
+    }
     const float scaleX = static_cast<float>(image->GetWidth()) / static_cast<float>(sticker->GetWidth());
     const float scaleY = static_cast<float>(image->GetHeight()) / static_cast<float>(sticker->GetHeight());
     return (scaleX + scaleY) * 0.5f;
@@ -233,18 +236,25 @@ std::shared_ptr<Drawing::Image> GEStickerEmbossFilter::MakeDecodedStickerSDFImag
     if (cache.stickerUniqueID == sticker->GetUniqueID() && cache.stickerWidth == sticker->GetWidth() &&
         cache.stickerHeight == sticker->GetHeight() && cache.spreadFactor == spreadFactor &&
         cache.decodedSdfImage != nullptr) {
+        GE_LOGD("GEStickerEmbossFilter::MakeDecodedStickerSDFImage sdfCache hit");
         return cache.decodedSdfImage;
     }
 
-    // Reuse the sticker SDF pipeline through the shared cache so emboss and laser
-    // effects share one generated SDF per sticker identity and spread factor
-    auto decodedSdfImage = GEStickerSDFCache::MakeCachedDecodedStickerSDFImage(canvas, sticker, requiredRangePx);
+    auto sdfImage = GEStickerOutlineShader::MakeStickerSDFImage(canvas, sticker, requiredRangePx);
+    if (sdfImage == nullptr) {
+        GE_LOGE("GEStickerEmbossFilter::MakeDecodedStickerSDFImage make SDF image failed.");
+        cacheAnyPtr_ = nullptr;
+        return nullptr;
+    }
+
+    auto decodedSdfImage = GEStickerOutlineShader::MakeDecodedStickerSDFImage(canvas, sdfImage,
+        sticker->GetImageInfo(), requiredRangePx);
     if (decodedSdfImage == nullptr) {
         GE_LOGE("GEStickerEmbossFilter::MakeDecodedStickerSDFImage make decoded SDF image failed.");
         cacheAnyPtr_ = nullptr;
         return nullptr;
     }
-
+    GE_LOGD("GEStickerEmbossFilter::MakeDecodedStickerSDFImage sdfCache miss");
     StickerSDFCache cacheData { sticker->GetUniqueID(), sticker->GetWidth(), sticker->GetHeight(), spreadFactor,
         decodedSdfImage };
     cacheAnyPtr_ = PackStickerSDFCacheFunc(std::move(cacheData));
@@ -254,7 +264,8 @@ std::shared_ptr<Drawing::Image> GEStickerEmbossFilter::MakeDecodedStickerSDFImag
 std::shared_ptr<Drawing::Image> GEStickerEmbossFilter::MakeStickerEmbossImage(Drawing::Canvas& canvas,
     const std::shared_ptr<Drawing::Image> image, const std::shared_ptr<Drawing::Image> decodedSdfImage)
 {
-    if (image == nullptr || decodedSdfImage == nullptr || params_.sticker == nullptr) {
+    if (image == nullptr || decodedSdfImage == nullptr || params_.sticker == nullptr || image->GetWidth() <= 0 ||
+        image->GetHeight() <= 0 || params_.sticker->GetWidth() <= 0 || params_.sticker->GetHeight() <= 0) {
         GE_LOGE("GEStickerEmbossFilter::MakeStickerEmbossImage input is invalid.");
         return image;
     }
@@ -387,7 +398,8 @@ std::shared_ptr<Drawing::Image> GEStickerEmbossFilter::OnProcessImage(Drawing::C
     // std::max() keeps the divisor non-zero; outputPxPerStickerPx is validated above
     const float outlineWidthPx = std::max(
         params_.outlineWidth / std::max(outputPxPerStickerPx, MIN_OUTPUT_PX_PER_STICKER_PX), 0.0f);
-    const float requiredRangePx = std::max(CalSdfFalloffPx(outlineWidthPx), EMBOSS_SDF_MIN_RANGE_PX);
+    const float falloffPx = std::max(CalSdfFalloffPx(outlineWidthPx), EMBOSS_SDF_MIN_RANGE_PX);
+    const float requiredRangePx = GEStickerOutlineShader::CalSdfRequiredRange(falloffPx);
 
     auto decodedSdfImage = MakeDecodedStickerSDFImage(canvas, params_.sticker, requiredRangePx);
     if (decodedSdfImage == nullptr) {
