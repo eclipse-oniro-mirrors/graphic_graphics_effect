@@ -46,6 +46,8 @@ public:
     std::shared_ptr<Drawing::Image> image100x100_ { nullptr };
     std::shared_ptr<RenderContext> renderContext_ { nullptr };
     std::shared_ptr<Drawing::Surface> gpuSurface_ { nullptr };
+    static constexpr size_t rgbaBytesPerPixel = 4;
+    static constexpr size_t alphaOffset = 3;
     static constexpr int32_t smallImageSize = 50;
     static constexpr int32_t largeImageSize = 100;
 };
@@ -79,11 +81,12 @@ std::shared_ptr<Drawing::Image> GEStickerOutlineShaderTest::CreateAlphaBandImage
     }
     static constexpr uint8_t bandAlphas[] = { 0, 13, 25, 26, 255 };
     constexpr int bandCount = sizeof(bandAlphas) / sizeof(bandAlphas[0]);
-    const int bandWidth = std::max(width / bandCount, 1);
+    const int bandWidth = width / bandCount;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
-            const int band = std::min(x / bandWidth, bandCount - 1);
-            pixels[(static_cast<size_t>(y) * width + x) * 4 + 3] = bandAlphas[band];
+            const int band = bandWidth > 0 ? std::min(x / bandWidth, bandCount - 1) : x;
+            const size_t offset = (static_cast<size_t>(y) * width + x) * rgbaBytesPerPixel;
+            pixels[offset + alphaOffset] = bandAlphas[band];
         }
     }
     return bmp.MakeImage();
@@ -404,20 +407,23 @@ HWTEST_F(GEStickerOutlineShaderTest, MakeBinarizedStickerAlphaImageBinarizesAlph
     EXPECT_EQ(result->GetWidth(), size);
     EXPECT_EQ(result->GetHeight(), size);
 
-    std::vector<uint8_t> pixels(static_cast<size_t>(size) * size * 4, 0);
+    constexpr size_t rowBytes = static_cast<size_t>(size) * rgbaBytesPerPixel;
+    std::vector<uint8_t> pixels(rowBytes * size, 0);
     Drawing::ImageInfo readInfo(
         size, size, Drawing::ColorType::COLORTYPE_RGBA_8888, Drawing::AlphaType::ALPHATYPE_PREMUL);
-    ASSERT_TRUE(result->ReadPixels(readInfo, pixels.data(), static_cast<size_t>(size) * 4, 0, 0));
+    ASSERT_TRUE(result->ReadPixels(readInfo, pixels.data(), rowBytes, 0, 0));
 
     constexpr int32_t midY = size / 2;
-    auto alphaAt = [&pixels, size, midY](int32_t x) { return pixels[(static_cast<size_t>(midY) * size + x) * 4 + 3]; };
+    auto alphaAt = [&pixels](int32_t x) {
+        return pixels[midY * rowBytes + x * rgbaBytesPerPixel + alphaOffset];
+    };
     // Sample the center of each six-pixel band, including both sides of the 0.1 threshold.
     EXPECT_EQ(alphaAt(3), 0);
     EXPECT_EQ(alphaAt(9), 0);
     EXPECT_EQ(alphaAt(15), 0);   // 25 / 255
     EXPECT_EQ(alphaAt(21), 255); // 26 / 255
     EXPECT_EQ(alphaAt(27), 255);
-    for (size_t i = 3; i < pixels.size(); i += 4) {
+    for (size_t i = alphaOffset; i < pixels.size(); i += rgbaBytesPerPixel) {
         EXPECT_TRUE(pixels[i] == 0 || pixels[i] == 255);
     }
 }
