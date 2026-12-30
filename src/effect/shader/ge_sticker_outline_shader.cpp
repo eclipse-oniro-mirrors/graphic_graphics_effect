@@ -253,7 +253,7 @@ std::shared_ptr<Drawing::Image> GEStickerOutlineShader::RenderBinarizedStickerAl
         Drawing::ColorType::COLORTYPE_RGBA_8888, Drawing::AlphaType::ALPHATYPE_PREMUL);
     auto binarizedImage = builder.MakeImage(canvas.GetGPUContext().get(), nullptr, binarizedInfo, false);
     if (binarizedImage == nullptr) {
-        GE_LOGE("GEStickerOutlineShader::MakeBinarizedStickerAlphaImage binarizedImage is nullptr.");
+        GE_LOGE("GEStickerOutlineShader::RenderBinarizedStickerAlpha binarizedImage is nullptr.");
         return nullptr;
     }
     return binarizedImage;
