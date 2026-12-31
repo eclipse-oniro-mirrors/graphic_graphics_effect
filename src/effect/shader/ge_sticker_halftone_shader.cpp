@@ -57,6 +57,11 @@ constexpr char STICKER_HALFTONE_SHADER[] = R"__SKSL__(
         float4 tex = inputTex.eval(fragCoord);
         float4 colTex = inputTex.eval((ip + 0.5) * gridSize * rotateMat(-angle));
 
+        // The dot colors should use the original RGB, avoid double alpha apply.
+        if (colTex.a > 0.0) {
+            colTex.rgb = colTex.rgb / colTex.a;
+        }
+
         float lum = dot(colTex.rgb, float3(0.299, 0.587, 0.114));
         colTex.rgb = mix(float3(lum), colTex.rgb, saturation);
 
