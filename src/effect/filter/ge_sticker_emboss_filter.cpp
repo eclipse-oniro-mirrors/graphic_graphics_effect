@@ -48,8 +48,6 @@ constexpr float EMBOSS_DEPTH = 25.0f;
 constexpr float EMBOSS_SPOT_THETA = 0.021f;
 constexpr float EMBOSS_SPOT_LIGHT_HEIGHT = -10.0f;
 constexpr float EMBOSS_ALPHA_THRESHOLD = 0.05f;
-constexpr float EMBOSS_ALPHA_AMPLIFY = 10.0f;
-constexpr float EMBOSS_MASK_AA = 0.5f;
 constexpr float LIGHT_DIR_EPS = 1e-6f;
 constexpr float MIN_OUTPUT_PX_PER_STICKER_PX = 1e-6f;
 const Vector3f EMBOSS_LIGHT_COLOR = Vector3f(1.0f, 1.0f, 1.0f);
@@ -75,8 +73,6 @@ uniform float transparentBg;
 uniform float depth;
 uniform float spotTheta;
 uniform float alphaThreshold;
-uniform float alphaAmplify;
-uniform float maskAA;
 uniform float3 lightColor;
 uniform float2 lightDir;
 uniform float3 spotPos;
@@ -87,6 +83,9 @@ const float DIR_LIGHT_START = 0.086;
 const float DIR_LIGHT_END = 0.655;
 
 const float EDGE_LIGHT_AA_PX = 1.0;
+const float MASK_AA_PX = 1.0;
+const float GRADIENT_TAP_STEP = 2.0;
+const float GRADIENT_TAP_WEIGHT = 0.125;
 
 float sampleSdfDist(float2 coord)
 {
@@ -104,19 +103,24 @@ half4 main(float2 fragCoord)
     float2 uv = fragCoord / resolution;
 
     float centerDist = sampleSdfDist(fragCoord);
-    float centerSample = sdfField(centerDist);
-    float rightSample = sdfField(sampleSdfDist(fragCoord + float2(1.0, 0.0)));
-    float downSample = sdfField(sampleSdfDist(fragCoord + float2(0.0, 1.0)));
 
-    float dx = (rightSample - centerSample) * depth;
-    float dy = (downSample - centerSample) * depth;
+    float tapStep = GRADIENT_TAP_STEP;
+    float g00 = sdfField(sampleSdfDist(fragCoord + float2(-tapStep, tapStep)));
+    float g01 = sdfField(sampleSdfDist(fragCoord + float2(tapStep, tapStep)));
+    float g10 = sdfField(sampleSdfDist(fragCoord + float2(-tapStep, -tapStep)));
+    float g11 = sdfField(sampleSdfDist(fragCoord + float2(tapStep, -tapStep)));
+
+    float dx = (g01 - g00 + g11 - g10) * GRADIENT_TAP_WEIGHT * depth;
+    float dy = (g00 - g10 + g01 - g11) * GRADIENT_TAP_WEIGHT * depth;
+
     float3 nSpot = normalize(float3(-dx, -dy, 1.0));
     float2 gradient = float2(-dx, -dy);
     gradient = (dot(gradient, gradient) > 0.0) ? normalize(gradient) : gradient;
     float3 nDir = normalize(float3(gradient, 1.0));
 
-    float amplified = (centerSample > alphaThreshold) ? min(centerSample * alphaAmplify, 1.0) : 0.0;
-    float alpha = smoothstep(0.0, maskAA, amplified);
+    float edgeDist = sdfFalloff * (1.0 - alphaThreshold);
+    float aaWidth = MASK_AA_PX;
+    float alpha = 1.0 - smoothstep(edgeDist - aaWidth, edgeDist + aaWidth, centerDist);
     if (alpha < N_EPS) {
         if (transparentBg > 0.5) {
             return half4(0.0);
@@ -359,8 +363,6 @@ void GEStickerEmbossFilter::SetEmbossShaderUniforms(
     builder.SetUniform("depth", EMBOSS_DEPTH);
     builder.SetUniform("spotTheta", EMBOSS_SPOT_THETA);
     builder.SetUniform("alphaThreshold", EMBOSS_ALPHA_THRESHOLD);
-    builder.SetUniform("alphaAmplify", EMBOSS_ALPHA_AMPLIFY);
-    builder.SetUniform("maskAA", EMBOSS_MASK_AA);
     builder.SetUniform("lightColor", EMBOSS_LIGHT_COLOR.x_, EMBOSS_LIGHT_COLOR.y_, EMBOSS_LIGHT_COLOR.z_);
     builder.SetUniform("lightDir", lightDirX, lightDirY);
     builder.SetUniform("spotPos", spotU, spotV, EMBOSS_SPOT_LIGHT_HEIGHT);
